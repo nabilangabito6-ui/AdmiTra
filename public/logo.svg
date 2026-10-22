@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <defs>
+    <!-- Background Shield Gradient -->
+    <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f766e" />
+      <stop offset="50%" stop-color="#0d9488" />
+      <stop offset="100%" stop-color="#1d4ed8" />
+    </linearGradient>
+
+    <!-- Gloss Highlight Gradient -->
+    <linearGradient id="glossGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.35" />
+      <stop offset="60%" stop-color="#ffffff" stop-opacity="0.05" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Golden Accent Gradient -->
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde047" />
+      <stop offset="100%" stop-color="#f59e0b" />
+    </linearGradient>
+
+    <!-- Cap & Wings Gradient -->
+    <linearGradient id="togaGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#e0f2fe" />
+    </linearGradient>
+
+    <!-- Shadow Filter -->
+    <filter id="dropShadow" x="-10%" y="-10%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#0f172a" flood-opacity="0.25" />
+    </filter>
+  </defs>
+
+  <!-- Outer Rounded Shield -->
+  <path d="M 256,36 C 360,36 438,82 444,196 C 448,310 354,420 256,476 C 158,420 64,310 68,196 C 74,82 152,36 256,36 Z" 
+        fill="url(#shieldGrad)" 
+        filter="url(#dropShadow)" />
+
+  <!-- Shield Gloss Overlay (Left/Top highlight) -->
+  <path d="M 256,44 C 354,44 428,88 434,196 C 438,290 366,386 280,446 C 274,340 230,170 110,88 C 150,56 204,44 256,44 Z" 
+        fill="url(#glossGrad)" />
+
+  <!-- Inner Decorative Border -->
+  <path d="M 256,58 C 344,58 412,98 418,198 C 422,294 340,392 256,444 C 172,392 90,294 94,198 C 100,98 168,58 256,58 Z" 
+        fill="none" 
+        stroke="#ffffff" 
+        stroke-width="5" 
+        stroke-opacity="0.3" 
+        stroke-dasharray="14 10" />
+
+  <!-- Education Emblem: Open Knowledge Book Base -->
+  <path d="M 160,344 C 200,328 238,336 256,346 C 274,336 312,328 352,344 C 362,348 370,358 370,370 C 370,378 364,386 352,382 C 314,368 280,376 256,394 C 232,376 198,368 160,382 C 148,386 142,378 142,370 C 142,358 150,348 160,344 Z" 
+        fill="#e0f2fe" 
+        opacity="0.95" />
+
+  <!-- Graduation Cap (Toga) Diamond Top -->
+  <polygon points="256,140 394,196 256,252 118,196" 
+           fill="url(#togaGrad)" 
+           filter="drop-shadow(0 6px 8px rgba(0,0,0,0.18))" />
+
+  <!-- Graduation Cap Under Skullcap Arc -->
+  <path d="M 176,220 L 176,274 C 176,306 256,326 256,326 C 256,326 336,306 336,274 L 336,220 C 310,234 282,242 256,242 C 230,242 202,234 176,220 Z" 
+        fill="#bae6fd" />
+
+  <!-- Tassel Ribbon & Medallion -->
+  <!-- Medallion Center -->
+  <circle cx="256" cy="196" r="10" fill="url(#goldGrad)" />
+  <!-- Tassel String -->
+  <path d="M 256,196 Q 370,208 382,260" 
+        fill="none" 
+        stroke="url(#goldGrad)" 
+        stroke-width="7" 
+        stroke-linecap="round" />
+  <!-- Tassel Fringe Bob -->
+  <path d="M 376,260 L 388,260 L 392,298 L 372,298 Z" 
+        fill="url(#goldGrad)" 
+        filter="drop-shadow(0 2px 4px rgba(0,0,0,0.2))" />
+
+  <!-- 3 Stars of Excellence (Zonasi, Prestasi, Afirmasi) -->
+  <!-- Left Star -->
+  <polygon points="186,110 190,122 202,122 192,130 196,142 186,134 176,142 180,130 170,122 182,122" 
+           fill="url(#goldGrad)" />
+  <!-- Center Star (Largest) -->
+  <polygon points="256,86 261,102 277,102 264,112 269,128 256,118 243,128 248,112 235,102 251,102" 
+           fill="url(#goldGrad)" />
+  <!-- Right Star -->
+  <polygon points="326,110 330,122 342,122 332,130 336,142 326,134 316,142 320,130 310,122 322,122" 
+           fill="url(#goldGrad)" />
+</svg>
