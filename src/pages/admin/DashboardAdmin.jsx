@@ -23,9 +23,14 @@ const DashboardAdmin = () => {
   const navigate = useNavigate();
 
   const totalPeserta = pesertaList.length;
-  const terverifikasiCount = pesertaList.filter(p => p.statusVerifikasi === 'Terverifikasi').length;
-  const menungguCount = pesertaList.filter(p => p.statusVerifikasi === 'Menunggu' || p.statusVerifikasi === 'Perbaikan').length;
-  const lolosCount = pesertaList.filter(p => p.statusSeleksi === 'Lolos').length;
+
+  // Helper: baca field yang mungkin camelCase (lokal) atau snake_case (Supabase)
+  const sv  = (p) => p.statusVerifikasi  ?? p.status_verifikasi  ?? '';
+  const ss  = (p) => p.statusSeleksi     ?? p.status_seleksi     ?? '';
+
+  const terverifikasiCount = pesertaList.filter(p => sv(p) === 'Terverifikasi').length;
+  const menungguCount      = pesertaList.filter(p => sv(p) === 'Menunggu' || sv(p) === 'Perbaikan').length;
+  const lolosCount         = pesertaList.filter(p => ss(p) === 'Lolos').length;
 
   const handleExportData = () => {
     showToast('Mengekspor Rekapitulasi Data PPDB 2025 ke format Excel / CSV...');
@@ -114,10 +119,10 @@ const DashboardAdmin = () => {
 
           <div className="space-y-4">
             {[
-              { nama: 'Zonasi', count: pesertaList.filter(p => p.jalur === 'Zonasi').length, color: 'bg-teal-500' },
-              { nama: 'Prestasi', count: pesertaList.filter(p => p.jalur === 'Prestasi').length, color: 'bg-blue-500' },
-              { nama: 'Afirmasi', count: pesertaList.filter(p => p.jalur === 'Afirmasi').length, color: 'bg-amber-500' },
-              { nama: 'Perpindahan Tugas', count: pesertaList.filter(p => p.jalur === 'Perpindahan Tugas').length, color: 'bg-purple-500' },
+              { nama: 'Prestasi',     count: pesertaList.filter(p => p.jalur === 'Prestasi').length,     color: 'bg-blue-500'   },
+              { nama: 'Beasiswa/KIP', count: pesertaList.filter(p => p.jalur === 'Beasiswa/KIP').length, color: 'bg-amber-500'  },
+              { nama: 'Afirmasi',     count: pesertaList.filter(p => p.jalur === 'Afirmasi').length,     color: 'bg-purple-500' },
+              { nama: 'Zonasi',       count: pesertaList.filter(p => p.jalur === 'Zonasi').length,       color: 'bg-teal-500'   },
             ].map((j, idx) => {
               const pct = Math.round((j.count / totalPeserta) * 100);
               return (
@@ -142,7 +147,7 @@ const DashboardAdmin = () => {
                 to="/admin/peserta"
                 className="p-3 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition text-center"
               >
-                Data 10 Peserta
+                Data {pesertaList.length} Peserta
               </Link>
               <Link
                 to="/admin/seleksi"

@@ -65,9 +65,27 @@ const Biodata = () => {
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
+  /**
+   * Pemetaan formData → kolom Supabase yang tersedia.
+   * Kolom tabel: id, nisn, nama, jalur, status_verifikasi, nilai_rapor,
+   *              created_at, nik, email, no_hp, catatan_admin,
+   *              status_seleksi, ranking, skor_akhir
+   *
+   * Field UI lain (jenisKelamin, tempatLahir, alamat, dst.) belum ada
+   * kolomnya di Supabase, sehingga tidak dikirim agar tidak menyebabkan error.
+   */
+  const toSupabasePayload = (fd) => ({
+    nisn:  fd.nisn  || '',
+    nik:   fd.nik   || '',
+    nama:  fd.nama  || '',
+    email: fd.email || '',
+    no_hp: fd.noHp  || '',
+    jalur: fd.jalur || 'Zonasi',
+  });
+
   const handleSaveDraft = (e) => {
     e.preventDefault();
-    updatePesertaProfile(formData);
+    updatePesertaProfile(toSupabasePayload(formData));
   };
 
   const handleRunNaiveBayes = async () => {

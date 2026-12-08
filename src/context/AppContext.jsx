@@ -1,238 +1,222 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { initialPesertaList, kuotaPenerimaan, jadwalPPDB } from '../data/dummyData';
-import { api } from '../services/api';
+import { supabase } from '../supabaseClient';
+import { jadwalPPDB, kuotaPenerimaan } from '../data/dummyData';
 
 const AppContext = createContext();
 
 export const AppProvider = ({ children }) => {
-  const [pesertaList, setPesertaList] = useState(initialPesertaList);
+  // State utama
+  const [pesertaList, setPesertaList] = useState([]);
   const [userRole, setUserRole] = useState(() => localStorage.getItem('admitra_role') || 'peserta');
-  const [activePesertaId, setActivePesertaId] = useState(() => localStorage.getItem('admitra_active_id') || 'P001');
+  const [activePesertaId, setActivePesertaId] = useState(() => {
+    const stored = localStorage.getItem('admitra_active_id');
+    return stored ? Number(stored) : null;
+  });
   const [currentUser, setCurrentUser] = useState(null);
-  const [jwtToken, setJwtToken] = useState(() => localStorage.getItem('admitra_jwt_token') || null);
-  const [toast, setToast] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [toast, setToast] = useState(null);
 
-  // Sync token & user
-  useEffect(() => {
-    if (jwtToken) {
-      localStorage.setItem('admitra_jwt_token', jwtToken);
-    } else {
-      localStorage.removeItem('admitra_jwt_token');
-    }
-  }, [jwtToken]);
+  // Fungsi Notifikasi Toast
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type, id: Date.now() });
+    setTimeout(() => setToast(null), 3500);
+  };
 
+  // Sync ke local storage
   useEffect(() => {
     localStorage.setItem('admitra_role', userRole);
   }, [userRole]);
 
   useEffect(() => {
-    localStorage.setItem('admitra_active_id', activePesertaId);
+    if (activePesertaId !== null) {
+      localStorage.setItem('admitra_active_id', activePesertaId);
+    }
   }, [activePesertaId]);
 
-  const showToast = (message, type = 'success') => {
-    setToast({ message, type, id: Date.now() });
-    setTimeout(() => {
-      setToast(null);
-    }, 3500);
-  };
-
-  // Fetch participants from Backend API
+  // ==========================================
+  // 1. AMBIL DATA DARI SUPABASE
+  // ==========================================
   const refreshPesertaList = async () => {
     try {
       setIsLoading(true);
-      const res = await api.peserta.getAll();
-      if (res.success && Array.isArray(res.data)) {
-        setPesertaList(res.data);
-      }
+      const { data, error } = await supabase
+        .from('pendaftar')
+        .select('*')
+        .order('id', { ascending: true });
+
+      if (error) throw error;
+      if (data) setPesertaList(data);
     } catch (err) {
-      console.warn('Backend API tidak tersambung, menggunakan data lokal cache:', err.message);
+      console.warn('Gagal mengambil data dari Supabase:', err.message);
+      showToast('Gagal mengambil data dari database', 'error');
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Load initial data on mount
   useEffect(() => {
     refreshPesertaList();
-
-    // Check existing session
-    const token = localStorage.getItem('admitra_jwt_token');
-    if (token) {
-      api.auth.me()
-        .then(res => {
-          if (res.success && res.user) {
-            setCurrentUser(res.user);
-            if (res.user.role) setUserRole(res.user.role);
-            if (res.user.pesertaId) setActivePesertaId(res.user.pesertaId);
-          }
-        })
-        .catch(() => {
-          // Token expired or invalid
-          setJwtToken(null);
-        });
-    }
   }, []);
 
-  const activePeserta = pesertaList.find(p => p.id === activePesertaId) || pesertaList[0];
+  // Cari peserta yang sedang aktif (untuk dashboard)
+  const activePeserta =
+    pesertaList.find((p) => p.id === activePesertaId) ||
+    pesertaList[0] ||
+    null;
 
-  // Update active peserta profile (API)
+  // ==========================================
+  // 2. UPDATE PROFIL (PESERTA)
+  // ==========================================
   const updatePesertaProfile = async (updatedFields) => {
     try {
-      const res = await api.peserta.updateProfile(activePesertaId, updatedFields);
-      if (res.success) {
-        setPesertaList(prev => prev.map(p => p.id === activePesertaId ? res.data : p));
-        showToast('Data berhasil diperbarui dan disimpan ke backend!');
-        return res.data;
+      const { data, error } = await supabase
+        .from('pendaftar')
+        .update(updatedFields)
+        .eq('id', activePesertaId)
+        .select();
+
+      if (error) throw error;
+
+      if (data && data.length > 0) {
+        setPesertaList((prev) =>
+          prev.map((p) => (p.id === activePesertaId ? data[0] : p))
+        );
+        showToast('Data berhasil disimpan ke Database Supabase!');
+        return data[0];
       }
     } catch (err) {
-      // Local fallback
-      setPesertaList(prev => prev.map(p => {
-        if (p.id === activePesertaId) {
-          return { ...p, ...updatedFields };
-        }
-        return p;
-      }));
-      showToast('Data diperbarui (mode lokal): ' + err.message, 'warning');
+      showToast('Gagal update data: ' + err.message, 'error');
     }
   };
 
-  // Admin update verification (API)
+  // ==========================================
+  // 3. UPDATE VERIFIKASI (ADMIN)
+  // ==========================================
   const updateVerification = async (pesertaId, { statusVerifikasi, catatanAdmin, berkasUpdates }) => {
     try {
-      const res = await api.peserta.updateVerifikasi(pesertaId, { statusVerifikasi, catatanAdmin, berkasUpdates });
-      if (res.success) {
-        setPesertaList(prev => prev.map(p => p.id === pesertaId ? res.data : p));
-        showToast(`Status verifikasi peserta ${pesertaId} berhasil diperbarui di server.`);
-        return res.data;
+      const updateData = {};
+      if (statusVerifikasi) updateData.status_verifikasi = statusVerifikasi;
+      if (catatanAdmin)     updateData.catatan_admin    = catatanAdmin;
+
+      const { data, error } = await supabase
+        .from('pendaftar')
+        .update(updateData)
+        .eq('id', pesertaId)
+        .select();
+
+      if (error) throw error;
+
+      if (data && data.length > 0) {
+        setPesertaList((prev) =>
+          prev.map((p) => (p.id === pesertaId ? data[0] : p))
+        );
+        showToast('Status verifikasi berhasil diperbarui di Supabase.');
+        return data[0];
       }
     } catch (err) {
-      setPesertaList(prev => prev.map(p => {
-        if (p.id === pesertaId) {
-          return {
-            ...p,
-            statusVerifikasi: statusVerifikasi || p.statusVerifikasi,
-            catatanAdmin: catatanAdmin !== undefined ? catatanAdmin : p.catatanAdmin,
-            berkas: berkasUpdates ? { ...p.berkas, ...berkasUpdates } : p.berkas
-          };
-        }
-        return p;
-      }));
-      showToast(`Status verifikasi diperbarui (lokal): ${err.message}`, 'warning');
+      showToast(`Gagal update verifikasi: ${err.message}`, 'error');
     }
   };
 
-  // Admin update selection (API)
-  const updateSeleksiStatus = async (pesertaId, statusSeleksi, ranking, skorAkhir) => {
+  // ==========================================
+  // 4. UPDATE SELEKSI (ADMIN)
+  // ==========================================
+  const updateSeleksiStatus = async (pesertaId, { statusSeleksi, ranking, skorAkhir }) => {
     try {
-      const res = await api.peserta.updateSeleksi(pesertaId, { statusSeleksi, ranking, skorAkhir });
-      if (res.success) {
-        setPesertaList(prev => prev.map(p => p.id === pesertaId ? res.data : p));
-        showToast(`Keputusan seleksi peserta ${pesertaId} berhasil diperbarui di server.`);
-        return res.data;
+      const updateData = {};
+      if (statusSeleksi !== undefined) updateData.status_seleksi = statusSeleksi;
+      if (ranking     !== undefined)   updateData.ranking        = ranking;
+      if (skorAkhir   !== undefined)   updateData.skor_akhir     = skorAkhir;
+
+      const { data, error } = await supabase
+        .from('pendaftar')
+        .update(updateData)
+        .eq('id', pesertaId)
+        .select();
+
+      if (error) throw error;
+
+      if (data && data.length > 0) {
+        setPesertaList((prev) =>
+          prev.map((p) => (p.id === pesertaId ? data[0] : p))
+        );
+        showToast('Keputusan seleksi berhasil disimpan.');
+        return data[0];
       }
     } catch (err) {
-      setPesertaList(prev => prev.map(p => {
-        if (p.id === pesertaId) {
-          return {
-            ...p,
-            statusSeleksi: statusSeleksi !== undefined ? statusSeleksi : p.statusSeleksi,
-            ranking: ranking !== undefined ? ranking : p.ranking,
-            skorAkhir: skorAkhir !== undefined ? skorAkhir : p.skorAkhir
-          };
-        }
-        return p;
-      }));
-      showToast(`Keputusan seleksi diperbarui (lokal): ${err.message}`, 'warning');
+      showToast(`Gagal update seleksi: ${err.message}`, 'error');
     }
   };
 
-  // Upload physical file via Multer
-  const uploadBerkasFile = async (pesertaId, docKey, file) => {
-    try {
-      const res = await api.upload.uploadBerkas(pesertaId, docKey, file);
-      if (res.success) {
-        setPesertaList(prev => prev.map(p => p.id === pesertaId ? res.data : p));
-        showToast(`Berkas ${docKey} berhasil diunggah ke server!`);
-        return res;
-      }
-    } catch (err) {
-      showToast(`Gagal mengunggah berkas: ${err.message}`, 'error');
-      throw err;
-    }
-  };
-
-  // Login handler with JWT
+  // ==========================================
+  // 5. AUTH: LOGIN / LOGOUT / REGISTER
+  // ==========================================
   const loginWithJWT = async (identifier, password, role) => {
-    try {
-      const res = await api.auth.login(identifier, password, role);
-      if (res.success) {
-        setJwtToken(res.token);
-        setCurrentUser(res.user);
-        setUserRole(res.user.role);
-        if (res.user.pesertaId) {
-          setActivePesertaId(res.user.pesertaId);
-        }
-        showToast(res.message);
-        return res;
-      }
-    } catch (err) {
-      showToast(err.message, 'error');
-      throw err;
-    }
+    // TODO: Hubungkan ke Supabase Auth / endpoint JWT saat backend siap.
+    setUserRole(role);
+    setCurrentUser({ name: identifier, role });
+    showToast('Berhasil masuk ke sistem.');
+    return { success: true };
   };
 
-  // Register handler with JWT
   const registerWithJWT = async (formData) => {
     try {
-      const res = await api.auth.register(formData);
-      if (res.success) {
-        setJwtToken(res.token);
-        setCurrentUser(res.user);
-        setUserRole('peserta');
-        if (res.user.pesertaId) {
-          setActivePesertaId(res.user.pesertaId);
-        }
+      const { data, error } = await supabase
+        .from('pendaftar')
+        .insert([{
+          nisn:              formData.nisn  || '',
+          nik:               formData.nik   || '',
+          nama:              formData.nama  || '',
+          email:             formData.email || '',
+          no_hp:             formData.noHp  || '',
+          jalur:             formData.jalur || 'Zonasi',
+          status_verifikasi: 'Menunggu',
+          nilai_rapor:       0,
+        }])
+        .select();
+
+      if (error) throw error;
+
+      if (data && data.length > 0) {
         await refreshPesertaList();
-        showToast(res.message);
-        return res;
+        setActivePesertaId(data[0].id);
+        showToast('Pendaftaran berhasil!');
+        return { success: true, data: data[0] };
       }
     } catch (err) {
-      showToast(err.message, 'error');
+      showToast('Gagal mendaftar: ' + err.message, 'error');
       throw err;
     }
   };
 
   const logoutUser = () => {
-    setJwtToken(null);
     setCurrentUser(null);
-    localStorage.removeItem('admitra_jwt_token');
+    setUserRole('peserta');
+    setActivePesertaId(null);
+    localStorage.removeItem('admitra_active_id');
     showToast('Anda telah keluar dari sistem.');
   };
 
-  const switchUser = (role, id = 'P001') => {
+  const switchUser = (role, id = null) => {
     setUserRole(role);
-    if (id) setActivePesertaId(id);
+    if (id !== null) setActivePesertaId(id);
+  };
+
+  // ==========================================
+  // 6. UPLOAD BERKAS
+  // ==========================================
+  const uploadBerkasFile = async (pesertaId, docKey, file) => {
+    // Hubungkan ke endpoint Multer / Supabase Storage saat backend siap.
+    showToast('Fitur upload berkas belum terhubung ke storage.', 'warning');
   };
 
   const resetAllData = async () => {
-    try {
-      const res = await api.peserta.reset();
-      if (res.success) {
-        setPesertaList(res.data);
-        setActivePesertaId('P001');
-        setUserRole('peserta');
-        showToast('Data backend telah di-reset ke nilai default.');
-        return;
-      }
-    } catch (err) {
-      setPesertaList(initialPesertaList);
-      setActivePesertaId('P001');
-      setUserRole('peserta');
-      showToast('Data lokal telah di-reset ke nilai default.');
-    }
+    showToast('Data tidak bisa di-reset dari sini karena terhubung ke Database.', 'warning');
   };
 
+  // ==========================================
+  // PROVIDER EXPORT
+  // ==========================================
   return (
     <AppContext.Provider
       value={{
@@ -243,8 +227,8 @@ export const AppProvider = ({ children }) => {
         userRole,
         setUserRole,
         currentUser,
-        jwtToken,
         isLoading,
+        // Fungsi
         updatePesertaProfile,
         updateVerification,
         updateSeleksiStatus,
@@ -257,8 +241,9 @@ export const AppProvider = ({ children }) => {
         refreshPesertaList,
         showToast,
         toast,
+        // Konstanta statis (dari dummyData.js)
+        jadwalPPDB,
         kuotaPenerimaan,
-        jadwalPPDB
       }}
     >
       {children}

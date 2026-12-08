@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">AdmiTra</string>
+    <string name="title_activity_main">AdmiTra</string>
+    <string name="package_name">id.admitra.ppdb</string>
+    <string name="custom_url_scheme">id.admitra.ppdb</string>
+</resources>

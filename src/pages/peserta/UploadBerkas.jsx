@@ -14,7 +14,8 @@ import {
   HelpCircle,
   File,
   ExternalLink,
-  Loader2
+  Loader2,
+  Lock
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { SERVER_STATIC_URL } from '../../services/api';
@@ -22,15 +23,134 @@ import RegistrationStepper from '../../components/common/RegistrationStepper';
 import Badge from '../../components/common/Badge';
 import Modal from '../../components/common/Modal';
 
+const checkImageQuality = (file) => {
+  return new Promise((resolve) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const width = img.naturalWidth;
+      const height = img.naturalHeight;
+
+      const maxDim = 500;
+      const scale = Math.min(1, maxDim / Math.max(width, height));
+      const w = Math.max(1, Math.round(width * scale));
+      const h = Math.max(1, Math.round(height * scale));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+
+      if (!ctx) {
+        const isLowRes = Math.min(width, height) < 400 || Math.max(width, height) < 600;
+        resolve({
+          status: isLowRes ? 'kurang_jelas' : 'jelas',
+          label: isLowRes ? 'Buram / Kurang Jelas' : 'Terbaca Jelas',
+          detail: isLowRes
+            ? `Resolusi gambar rendah (${width}×${height} px). Disarankan unggah ulang foto yang lebih jelas.`
+            : `Resolusi baik (${width}×${height} px).`,
+        });
+        return;
+      }
+
+      ctx.drawImage(img, 0, 0, w, h);
+      const { data } = ctx.getImageData(0, 0, w, h);
+      const totalPixels = w * h;
+      const gray = new Float32Array(totalPixels);
+
+      let sumGray = 0;
+      for (let i = 0; i < totalPixels; i++) {
+        const idx = i * 4;
+        const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+        gray[i] = lum;
+        sumGray += lum;
+      }
+
+      const meanGray = sumGray / totalPixels;
+      let sumSqGray = 0;
+      for (let i = 0; i < totalPixels; i++) {
+        const diff = gray[i] - meanGray;
+        sumSqGray += diff * diff;
+      }
+      const contrastStd = Math.sqrt(sumSqGray / totalPixels);
+
+      let lapSum = 0;
+      let lapSqSum = 0;
+      let edgeCount = 0;
+      let innerCount = 0;
+
+      for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+          const i = y * w + x;
+          const lap =
+            4 * gray[i] -
+            gray[i - 1] -
+            gray[i + 1] -
+            gray[i - w] -
+            gray[i + w];
+          lapSum += lap;
+          lapSqSum += lap * lap;
+          if (Math.abs(lap) > 15) edgeCount++;
+          innerCount++;
+        }
+      }
+
+      const lapMean = innerCount > 0 ? lapSum / innerCount : 0;
+      const laplacianVar = innerCount > 0 ? lapSqSum / innerCount - lapMean * lapMean : 0;
+      const edgeDensity = innerCount > 0 ? edgeCount / innerCount : 0;
+
+      const isLowRes = Math.min(width, height) < 400 || Math.max(width, height) < 600;
+      const isBlurry = laplacianVar < 80 || edgeDensity < 0.03;
+      const isLowContrast = contrastStd < 20;
+
+      const reasons = [];
+      if (isLowRes) reasons.push(`resolusi rendah (${width}×${height} px)`);
+      if (isBlurry) reasons.push('gambar terdeteksi buram / kurang tajam');
+      if (isLowContrast) reasons.push('kontras gambar terlalu rendah');
+
+      if (reasons.length === 0) {
+        resolve({
+          status: 'jelas',
+          label: 'Terbaca Jelas',
+          detail: `Resolusi ${width}×${height} px, ketajaman & kontras teks baik.`,
+        });
+      } else {
+        resolve({
+          status: 'kurang_jelas',
+          label: 'Buram / Kurang Jelas',
+          detail: `Terdeteksi ${reasons.join(', ')}. Disarankan unggah ulang foto yang lebih jelas.`,
+        });
+      }
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve({
+        status: 'kurang_jelas',
+        label: 'Buram / Kurang Jelas',
+        detail: 'File gambar tidak dapat dibaca atau rusak. Silakan unggah ulang.',
+      });
+    };
+
+    img.src = objectUrl;
+  });
+};
+
 const UploadBerkas = () => {
   const { activePeserta, uploadBerkasFile, updatePesertaProfile, showToast } = useApp();
   const navigate = useNavigate();
 
   const [previewModal, setPreviewModal] = useState({ isOpen: false, title: '', file: null });
   const [uploadingKey, setUploadingKey] = useState(null);
+  const [checkingKey, setCheckingKey] = useState(null);
+  const [qualityChecks, setQualityChecks] = useState({});
   const [activeUploadDoc, setActiveUploadDoc] = useState(null);
 
   const fileInputRef = useRef(null);
+
+  const jalur = activePeserta?.jalur ?? '';
 
   const documentSpecs = [
     {
@@ -61,14 +181,34 @@ const UploadBerkas = () => {
       formats: 'JPG, PNG (Maks. 5MB)',
       required: true,
     },
+    // Jalur Prestasi — wajib sertifikat
     {
       key: 'sertifikatPrestasi',
       title: 'Sertifikat / Piagam Prestasi',
-      desc: 'Piagam kejuaraan resmi dari Kemendikbud, KONI, atau instansi terakreditasi.',
+      desc: 'Piagam kejuaraan resmi dari Kemendikbud, KONI, atau instansi terakreditasi (akademik/non-akademik).',
       formats: 'PDF, JPG, PNG (Maks. 5MB)',
-      required: activePeserta?.jalur === 'Prestasi',
+      required: jalur === 'Prestasi',
+      hidden: jalur !== 'Prestasi' && jalur !== '',
     },
-  ];
+    // Jalur Beasiswa/KIP — wajib kartu KIP
+    {
+      key: 'kartuKip',
+      title: 'Kartu KIP / Surat Keterangan Beasiswa',
+      desc: 'Kartu Indonesia Pintar (KIP) aktif atau Surat Keterangan Penerima Beasiswa dari instansi berwenang.',
+      formats: 'PDF, JPG, PNG (Maks. 5MB)',
+      required: jalur === 'Beasiswa/KIP',
+      hidden: jalur !== 'Beasiswa/KIP' && jalur !== '',
+    },
+    // Jalur Afirmasi — wajib SKTM
+    {
+      key: 'sktm',
+      title: 'SKTM (Surat Keterangan Tidak Mampu)',
+      desc: 'SKTM yang diterbitkan oleh Kelurahan/Desa dan disahkan oleh Dinas Sosial setempat.',
+      formats: 'PDF, JPG, PNG (Maks. 5MB)',
+      required: jalur === 'Afirmasi',
+      hidden: jalur !== 'Afirmasi' && jalur !== '',
+    },
+  ].filter((spec) => !spec.hidden);
 
   const handleTriggerFilePicker = (docKey, docTitle) => {
     setActiveUploadDoc({ key: docKey, title: docTitle });
@@ -82,37 +222,38 @@ const UploadBerkas = () => {
     const file = e.target.files[0];
     if (!file || !activeUploadDoc) return;
 
-    setUploadingKey(activeUploadDoc.key);
+    const docKey = activeUploadDoc.key;
+    const isImage = file.type.startsWith('image/') || /\.(jpe?g|png)$/i.test(file.name);
+
+    if (isImage) {
+      setCheckingKey(docKey);
+      const qualityResult = await checkImageQuality(file);
+      setQualityChecks((prev) => ({
+        ...prev,
+        [docKey]: { ...qualityResult, fileName: file.name },
+      }));
+      setCheckingKey(null);
+
+      if (qualityResult.status === 'kurang_jelas') {
+        showToast(`Kualitas gambar ${activeUploadDoc.title} kurang jelas. Pertimbangkan unggah ulang.`, 'warning');
+      }
+    } else {
+      setQualityChecks((prev) => ({
+        ...prev,
+        [docKey]: {
+          status: 'non_image',
+          label: 'Dokumen PDF',
+          detail: 'File PDF dipilih. Pastikan hasil pindai dokumen terbaca jelas.',
+          fileName: file.name,
+        },
+      }));
+    }
+
+    setUploadingKey(docKey);
     try {
-      await uploadBerkasFile(activePeserta.id, activeUploadDoc.key, file);
+      await uploadBerkasFile(activePeserta?.id, docKey, file);
     } catch (err) {
       // toast shown in context
-    } finally {
-      setUploadingKey(null);
-    }
-  };
-
-  // Helper fallback simulation if user wants instant sample
-  const handleSimulateQuickUpload = async (key, title) => {
-    setUploadingKey(key);
-    try {
-      // Create a dummy text/pdf blob
-      const dummyBlob = new Blob([`Berkas resmi PPDB untuk ${title} peserta ${activePeserta?.nama}`], { type: 'application/pdf' });
-      const dummyFile = new window.File([dummyBlob], `${key}_${activePeserta?.nama?.replace(/\s+/g, '')}.pdf`, { type: 'application/pdf' });
-      await uploadBerkasFile(activePeserta.id, key, dummyFile);
-    } catch (err) {
-      // Fallback local update
-      const newBerkas = {
-        ...(activePeserta?.berkas || {}),
-        [key]: {
-          nama: `${title.replace(/\s+/g, '_')}.pdf`,
-          status: 'Menunggu',
-          tanggal: new Date().toISOString().split('T')[0],
-          url: '/uploads/sample_doc.txt',
-          catatan: null,
-        }
-      };
-      updatePesertaProfile({ berkas: newBerkas, statusVerifikasi: 'Menunggu' });
     } finally {
       setUploadingKey(null);
     }
@@ -165,6 +306,14 @@ const UploadBerkas = () => {
           </p>
         </div>
 
+        {/* Privacy & Encryption Info Box */}
+        <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-xs text-emerald-900 flex items-start gap-2.5">
+          <Lock className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+          <p className="leading-relaxed">
+            <b>Perlindungan Enkripsi Privasi:</b> Dokumen kependudukan seperti <b>Kartu Keluarga (KK)</b> dan <b>Akta Kelahiran</b> dilindungi enkripsi privasi agar data pribadi pendaftar tetap aman.
+          </p>
+        </div>
+
         {/* Documents List */}
         <div className="space-y-4">
           {documentSpecs.map((spec) => {
@@ -172,6 +321,8 @@ const UploadBerkas = () => {
             const isUploaded = !!currentDoc;
             const isRejected = currentDoc?.status === 'Ditolak';
             const isUploading = uploadingKey === spec.key;
+            const isChecking = checkingKey === spec.key;
+            const qualityResult = qualityChecks[spec.key];
 
             return (
               <div 
@@ -199,6 +350,40 @@ const UploadBerkas = () => {
                     </div>
                     <p className="text-xs text-slate-500">{spec.desc}</p>
                     <p className="text-[11px] text-slate-400 font-mono">Format: {spec.formats}</p>
+
+                    {/* Image Quality Check Result */}
+                    {isChecking && (
+                      <div className="mt-2 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-800 font-medium">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600 shrink-0" />
+                        <span>Mengecek kejelasan dan resolusi gambar...</span>
+                      </div>
+                    )}
+
+                    {!isChecking && qualityResult && (
+                      <div
+                        className={`mt-2 p-2.5 rounded-xl border text-xs flex items-start gap-2 ${
+                          qualityResult.status === 'jelas'
+                            ? 'bg-emerald-50/80 border-emerald-200 text-emerald-900'
+                            : qualityResult.status === 'kurang_jelas'
+                            ? 'bg-amber-50 border-amber-200 text-amber-900'
+                            : 'bg-slate-50 border-slate-200 text-slate-700'
+                        }`}
+                      >
+                        {qualityResult.status === 'jelas' ? (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                        ) : qualityResult.status === 'kurang_jelas' ? (
+                          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                        ) : (
+                          <FileText className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
+                        )}
+                        <div>
+                          <p className="font-bold">
+                            Status Cek Kualitas ({qualityResult.fileName}): {qualityResult.label}
+                          </p>
+                          <p className="text-[11px] opacity-90">{qualityResult.detail}</p>
+                        </div>
+                      </div>
+                    )}
                     
                     {/* Rejection Note */}
                     {isRejected && (
@@ -250,14 +435,6 @@ const UploadBerkas = () => {
                         >
                           <Upload className="w-4 h-4" />
                           <span>Pilih & Unggah File</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleSimulateQuickUpload(spec.key, spec.title)}
-                          className="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold"
-                          title="Unggah contoh berkas otomatis"
-                        >
-                          Sample
                         </button>
                       </div>
                     )}

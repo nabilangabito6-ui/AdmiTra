@@ -15,6 +15,16 @@ import {
 import { useApp } from '../../context/AppContext';
 import Badge from '../../components/common/Badge';
 
+const maskNik = (nik) => {
+  if (!nik) return '-';
+  const clean = String(nik).trim();
+  if (clean.length <= 4) return '*'.repeat(clean.length);
+  if (clean.length <= 8) {
+    return `${clean.slice(0, 2)}${'*'.repeat(clean.length - 4)}${clean.slice(-2)}`;
+  }
+  return `${clean.slice(0, 4)}${'*'.repeat(clean.length - 8)}${clean.slice(-4)}`;
+};
+
 const StatusVerifikasi = () => {
   const { activePeserta } = useApp();
 
@@ -51,7 +61,7 @@ const StatusVerifikasi = () => {
               {isPending && 'Berkas Sedang Dalam Proses Verifikasi Panitia'}
             </h2>
             <p className="text-white/90 text-xs sm:text-sm max-w-2xl leading-relaxed">
-              Peserta: <span className="font-bold">{activePeserta?.nama}</span> (No. Reg: {activePeserta?.id}) • Jalur: <span className="font-bold">{activePeserta?.jalur}</span>
+              Peserta: <span className="font-bold">{activePeserta?.nama || '-'}</span> (No. Reg: {activePeserta?.id || '-'}) • NIK: <span className="font-bold font-mono" title="NIK disensor sebagian demi keamanan data pribadi">{maskNik(activePeserta?.nik)}</span> • Jalur: <span className="font-bold">{activePeserta?.jalur || '-'}</span>
             </p>
           </div>
 
