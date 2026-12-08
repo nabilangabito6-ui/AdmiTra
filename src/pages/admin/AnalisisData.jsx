@@ -453,10 +453,10 @@ const AnalisisData = () => {
               onChange={(e) => setSimJalur(e.target.value)}
               className="w-full p-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-semibold"
             >
-              <option value="Zonasi">Zonasi</option>
-              <option value="Prestasi">Prestasi</option>
-              <option value="Afirmasi">Afirmasi</option>
-              <option value="Perpindahan Tugas">Perpindahan Tugas</option>
+              <option value="Zonasi">Jalur Reguler (Tes Akademik & Wawancara)</option>
+              <option value="Prestasi">Jalur Prestasi (Nilai Rapor & Piagam)</option>
+              <option value="Afirmasi">Jalur Beasiswa / KIP & Afirmasi</option>
+              <option value="Perpindahan Tugas">Jalur Khusus (Tahfidz / Program Unggulan Yayasan)</option>
             </select>
           </div>
         </div>

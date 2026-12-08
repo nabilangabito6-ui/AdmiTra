@@ -481,10 +481,10 @@ const Biodata = () => {
                 onChange={handleChange}
                 className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 text-slate-800 font-semibold"
               >
-                <option value="Zonasi">Zonasi</option>
-                <option value="Prestasi">Prestasi</option>
-                <option value="Afirmasi">Afirmasi</option>
-                <option value="Perpindahan Tugas">Perpindahan Tugas</option>
+                <option value="Zonasi">Jalur Reguler (Tes Akademik & Wawancara)</option>
+                <option value="Prestasi">Jalur Prestasi (Nilai Rapor & Piagam)</option>
+                <option value="Afirmasi">Jalur Beasiswa / KIP & Afirmasi</option>
+                <option value="Perpindahan Tugas">Jalur Khusus (Tahfidz / Program Unggulan Yayasan)</option>
               </select>
             </div>
 

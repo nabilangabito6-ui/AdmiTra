@@ -33,16 +33,16 @@ const Landing = () => {
 
   const jalurData = [
     {
-      title: 'Jalur Zonasi',
-      persen: '50%',
-      kuota: 180,
+      title: 'Jalur Reguler (Tes Akademik & Wawancara)',
+      persen: '40%',
+      kuota: 144,
       icon: MapPin,
       badgeColor: 'bg-indigo-50 text-indigo-700 border-indigo-200/80',
-      desc: 'Diperuntukkan bagi calon peserta didik baru yang berdomisili di dalam wilayah zonasi radius terdekat dengan sekolah.',
-      syarat: ['Kartu Keluarga minimal 1 tahun', 'Titik koordinat domisili valid', 'Jarak terukur sistem koordinat'],
+      desc: 'Diperuntukkan bagi calon peserta didik baru melalui seleksi tes potensi akademik dasar serta wawancara kesiapan belajar bersama orang tua/wali.',
+      syarat: ['Mengikuti tes akademik & wawancara', 'Rapor 2 semester terakhir', 'Kartu Keluarga & Akta Kelahiran'],
     },
     {
-      title: 'Jalur Prestasi',
+      title: 'Jalur Prestasi (Nilai Rapor & Piagam)',
       persen: '30%',
       kuota: 108,
       icon: Trophy,
@@ -51,22 +51,22 @@ const Landing = () => {
       syarat: ['Rata-rata nilai rapor min. 85.0', 'Sertifikat/piagam kejuaraan resmi', 'Portofolio prestasi terakreditasi'],
     },
     {
-      title: 'Jalur Afirmasi',
+      title: 'Jalur Beasiswa / KIP & Afirmasi',
       persen: '15%',
       kuota: 54,
       icon: HeartHandshake,
       badgeColor: 'bg-amber-50 text-amber-700 border-amber-200/80',
-      desc: 'Dikhususkan bagi calon peserta didik dari keluarga ekonomi tidak mampu dan penyandang disabilitas.',
-      syarat: ['Kartu KIP / PKH / KKS valid', 'Surat Keterangan Tidak Mampu (SKTM)', 'Terdata dalam DTKS Kemensos'],
+      desc: 'Dikhususkan bagi calon peserta didik berpotensi dari keluarga ekonomi tidak mampu, penerima KIP/PKH, maupun beasiswa subsidi yayasan.',
+      syarat: ['Kartu KIP / PKH / KKS valid', 'Surat Keterangan Tidak Mampu (SKTM)', 'Terdata dalam DTKS atau rekomendasi yayasan'],
     },
     {
-      title: 'Perpindahan Tugas Orang Tua',
-      persen: '5%',
-      kuota: 18,
+      title: 'Jalur Khusus (Tahfidz / Program Unggulan Yayasan)',
+      persen: '15%',
+      kuota: 54,
       icon: Briefcase,
       badgeColor: 'bg-rose-50 text-rose-700 border-rose-200/80',
-      desc: 'Untuk calon peserta didik yang mengikuti mutasi atau perpindahan domisili tugas instansi, kantor, TNI/Polri, atau BUMN.',
-      syarat: ['Surat Keputusan (SK) Mutasi resmi', 'Surat penugasan instansi minimal 6 bulan', 'Surat keterangan domisili baru'],
+      desc: 'Untuk calon peserta didik yang mendaftar program unggulan madrasah atau yayasan mandiri seperti Tahfidz Al-Qur’an, kelas bilingual, atau asrama.',
+      syarat: ['Sertifikat hafalan / surat rekomendasi pembina', 'Mengikuti uji kompetensi program unggulan', 'Komitmen mengikuti pembinaan yayasan'],
     },
   ];
 
@@ -239,7 +239,7 @@ const Landing = () => {
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-xs text-slate-500 font-medium">Pilihan Jalur</p>
-                      <p className="text-sm font-bold text-slate-800">Zonasi (1.2 km dari sekolah)</p>
+                      <p className="text-sm font-bold text-slate-800">Jalur Reguler (Tes Akademik & Wawancara)</p>
                     </div>
                     <div className="text-right">
                       <p className="text-xs text-slate-500 font-medium">Skor Seleksi</p>

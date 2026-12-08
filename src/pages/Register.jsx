@@ -10,24 +10,24 @@ import Logo from '../components/common/Logo';
 // Jalur yang difokuskan sistem PPDB
 const JALUR_OPTIONS = [
   {
+    value: 'Zonasi',
+    label: 'Jalur Reguler (Tes Akademik & Wawancara)',
+    info: 'Seleksi umum melalui tes potensi akademik dan wawancara calon siswa serta orang tua.',
+  },
+  {
     value: 'Prestasi',
-    label: 'Jalur Prestasi (Nilai & Piagam Kejuaraan)',
+    label: 'Jalur Prestasi (Nilai Rapor & Piagam)',
     info: 'Wajib upload Sertifikat/Piagam prestasi akademik atau non-akademik terakreditasi.',
   },
   {
     value: 'Beasiswa/KIP',
-    label: 'Jalur Beasiswa / KIP (Kartu Indonesia Pintar)',
-    info: 'Wajib upload Kartu KIP aktif atau Surat Keterangan Penerima Beasiswa.',
+    label: 'Jalur Beasiswa / KIP & Afirmasi',
+    info: 'Wajib upload Kartu KIP aktif, Surat Keterangan Penerima Beasiswa, atau SKTM.',
   },
   {
     value: 'Afirmasi',
-    label: 'Jalur Afirmasi (Keluarga Pra-Sejahtera)',
-    info: 'Wajib upload Surat Keterangan Tidak Mampu (SKTM) dari Kelurahan/Desa.',
-  },
-  {
-    value: 'Zonasi',
-    label: 'Jalur Zonasi (Domisili Terdekat)',
-    info: 'Wajib upload Kartu Keluarga (minimal 1 tahun sebelum pendaftaran).',
+    label: 'Jalur Khusus (Tahfidz / Program Unggulan Yayasan)',
+    info: 'Khusus pendaftar program Tahfidz Al-Qur’an atau program unggulan yayasan mandiri.',
   },
 ];
 

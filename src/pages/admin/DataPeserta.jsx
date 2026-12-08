@@ -111,10 +111,10 @@ const DataPeserta = () => {
               className="w-full py-2.5 px-3 text-xs sm:text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 text-slate-700 font-medium"
             >
               <option value="Semua">Semua Jalur</option>
-              <option value="Prestasi">Prestasi</option>
-              <option value="Beasiswa/KIP">Beasiswa / KIP</option>
-              <option value="Afirmasi">Afirmasi</option>
-              <option value="Zonasi">Zonasi</option>
+              <option value="Zonasi">Jalur Reguler (Tes Akademik & Wawancara)</option>
+              <option value="Prestasi">Jalur Prestasi (Nilai Rapor & Piagam)</option>
+              <option value="Beasiswa/KIP">Jalur Beasiswa / KIP & Afirmasi</option>
+              <option value="Afirmasi">Jalur Khusus (Tahfidz / Program Unggulan Yayasan)</option>
             </select>
           </div>
 

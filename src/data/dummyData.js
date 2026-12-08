@@ -8,10 +8,10 @@
 export const kuotaPenerimaan = {
   totalKuota: 360,
   jalur: [
-    { nama: 'Prestasi',    kuota: 108, persen: 30, terisi: 0, warna: 'blue'   },
-    { nama: 'Beasiswa/KIP', kuota: 54,  persen: 15, terisi: 0, warna: 'amber'  },
-    { nama: 'Afirmasi',    kuota: 54,  persen: 15, terisi: 0, warna: 'purple' },
-    { nama: 'Zonasi',      kuota: 144, persen: 40, terisi: 0, warna: 'teal'   },
+    { nama: 'Jalur Reguler (Tes Akademik & Wawancara)',          kuota: 144, persen: 40, terisi: 0, warna: 'teal'   },
+    { nama: 'Jalur Prestasi (Nilai Rapor & Piagam)',             kuota: 108, persen: 30, terisi: 0, warna: 'blue'   },
+    { nama: 'Jalur Beasiswa / KIP & Afirmasi',                   kuota: 54,  persen: 15, terisi: 0, warna: 'amber'  },
+    { nama: 'Jalur Khusus (Tahfidz / Program Unggulan Yayasan)', kuota: 54,  persen: 15, terisi: 0, warna: 'purple' },
   ],
 };
 
