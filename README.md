@@ -13,7 +13,7 @@ Platform ini menggabungkan alur pendaftaran terstruktur, pemeriksaan kualitas & 
 | Layanan | Tautan |
 | :--- | :--- |
 | **Live Web App** | [https://admi-tra.vercel.app/](https://admi-tra.vercel.app/) |
-| **Download APK Android (`app-debug.apk`)** | [Download AdmiTra APK (Google Drive)](TEMPEL_LINK_GOOGLE_DRIVE_APK_KAMU_DI_SINI) |
+| **Download APK Android (`AdmiTra-v1.0.apk`)** | [Unduh AdmiTra-v1.0.apk via Google Drive](https://drive.google.com/file/d/1k3Iv_piXkWF51mc9m5W9hpqHjN9Lf5n-/view?usp=sharing) |
 | **Source Code Repository** | [https://github.com/nabilangabito6-ui/AdmiTra](https://github.com/nabilangabito6-ui/AdmiTra) |
 
 ---
