@@ -4,6 +4,12 @@ import { jadwalPPDB, kuotaPenerimaan } from '../data/dummyData';
 
 const AppContext = createContext();
 
+// Kredensial Admin Panitia PPDB
+const ADMIN_CREDENTIALS = {
+  email: 'admin@admitra-ppdb.id',
+  password: 'admin123',
+};
+
 export const AppProvider = ({ children }) => {
   // State utama
   const [pesertaList, setPesertaList] = useState([]);
@@ -12,7 +18,10 @@ export const AppProvider = ({ children }) => {
     const stored = localStorage.getItem('admitra_active_id');
     return stored ? Number(stored) : null;
   });
-  const [currentUser, setCurrentUser] = useState(null);
+  const [currentUser, setCurrentUser] = useState(() => {
+    const stored = localStorage.getItem('admitra_user');
+    return stored ? JSON.parse(stored) : null;
+  });
   const [isLoading, setIsLoading] = useState(false);
   const [toast, setToast] = useState(null);
 
@@ -30,8 +39,18 @@ export const AppProvider = ({ children }) => {
   useEffect(() => {
     if (activePesertaId !== null) {
       localStorage.setItem('admitra_active_id', activePesertaId);
+    } else {
+      localStorage.removeItem('admitra_active_id');
     }
   }, [activePesertaId]);
+
+  useEffect(() => {
+    if (currentUser) {
+      localStorage.setItem('admitra_user', JSON.stringify(currentUser));
+    } else {
+      localStorage.removeItem('admitra_user');
+    }
+  }, [currentUser]);
 
   // ==========================================
   // 1. AMBIL DATA DARI SUPABASE
@@ -58,11 +77,9 @@ export const AppProvider = ({ children }) => {
     refreshPesertaList();
   }, []);
 
-  // Cari peserta yang sedang aktif (untuk dashboard)
+  // Cari peserta yang sedang aktif
   const activePeserta =
-    pesertaList.find((p) => p.id === activePesertaId) ||
-    pesertaList[0] ||
-    null;
+    pesertaList.find((p) => p.id === activePesertaId) || null;
 
   // ==========================================
   // 2. UPDATE PROFIL (PESERTA)
@@ -92,11 +109,11 @@ export const AppProvider = ({ children }) => {
   // ==========================================
   // 3. UPDATE VERIFIKASI (ADMIN)
   // ==========================================
-  const updateVerification = async (pesertaId, { statusVerifikasi, catatanAdmin, berkasUpdates }) => {
+  const updateVerification = async (pesertaId, { statusVerifikasi, catatanAdmin }) => {
     try {
       const updateData = {};
       if (statusVerifikasi) updateData.status_verifikasi = statusVerifikasi;
-      if (catatanAdmin)     updateData.catatan_admin    = catatanAdmin;
+      if (catatanAdmin !== undefined) updateData.catatan_admin = catatanAdmin;
 
       const { data, error } = await supabase
         .from('pendaftar')
@@ -153,8 +170,9 @@ export const AppProvider = ({ children }) => {
   // ==========================================
   const loginWithJWT = async (identifier, password, role) => {
     try {
+      const cleanId = identifier.trim();
+
       if (role === 'peserta') {
-        const cleanId = identifier.trim();
         const { data, error } = await supabase
           .from('pendaftar')
           .select('*')
@@ -169,6 +187,13 @@ export const AppProvider = ({ children }) => {
         }
 
         const peserta = data[0];
+
+        // Validasi kata sandi
+        if (peserta.password && peserta.password !== password) {
+          showToast('Kata sandi salah. Silakan periksa kembali.', 'error');
+          return null;
+        }
+
         setActivePesertaId(peserta.id);
         setUserRole('peserta');
         const userObj = { id: peserta.id, name: peserta.nama, email: peserta.email, role: 'peserta' };
@@ -178,8 +203,16 @@ export const AppProvider = ({ children }) => {
       }
 
       // Login Admin / Panitia
+      if (
+        cleanId.toLowerCase() !== ADMIN_CREDENTIALS.email ||
+        password !== ADMIN_CREDENTIALS.password
+      ) {
+        showToast('Email atau kata sandi Admin tidak valid.', 'error');
+        return null;
+      }
+
       setUserRole('admin');
-      const adminObj = { name: identifier, role: 'admin' };
+      const adminObj = { name: 'Panitia PPDB', email: cleanId, role: 'admin' };
       setCurrentUser(adminObj);
       showToast('Berhasil masuk ke panel Admin.');
       return { success: true, user: adminObj };
@@ -191,15 +224,28 @@ export const AppProvider = ({ children }) => {
 
   const registerWithJWT = async (formData) => {
     try {
+      // Cek duplikasi NISN atau Email
+      const { data: existing } = await supabase
+        .from('pendaftar')
+        .select('id')
+        .or(`nisn.eq.${formData.nisn.trim()},email.eq.${formData.email.trim()}`)
+        .limit(1);
+
+      if (existing && existing.length > 0) {
+        showToast('NISN atau Email sudah terdaftar. Silakan langsung masuk.', 'error');
+        throw new Error('Akun sudah terdaftar');
+      }
+
       const { data, error } = await supabase
         .from('pendaftar')
         .insert([{
-          nisn:              formData.nisn  || '',
-          nik:               formData.nik   || '',
-          nama:              formData.nama  || '',
-          email:             formData.email || '',
-          no_hp:             formData.noHp  || '',
-          jalur:             formData.jalur || 'Zonasi',
+          nisn:              formData.nisn.trim(),
+          nik:               formData.nik.trim(),
+          nama:              formData.nama.trim(),
+          email:             formData.email.trim(),
+          no_hp:             formData.noHp.trim(),
+          jalur:             formData.jalur || 'Prestasi',
+          password:          formData.password,
           status_verifikasi: 'Menunggu',
           nilai_rapor:       0,
         }])
@@ -209,12 +255,17 @@ export const AppProvider = ({ children }) => {
 
       if (data && data.length > 0) {
         await refreshPesertaList();
-        setActivePesertaId(data[0].id);
+        const baru = data[0];
+        setActivePesertaId(baru.id);
+        setUserRole('peserta');
+        setCurrentUser({ id: baru.id, name: baru.nama, email: baru.email, role: 'peserta' });
         showToast('Pendaftaran berhasil!');
-        return { success: true, data: data[0] };
+        return { success: true, data: baru };
       }
     } catch (err) {
-      showToast('Gagal mendaftar: ' + err.message, 'error');
+      if (err.message !== 'Akun sudah terdaftar') {
+        showToast('Gagal mendaftar: ' + err.message, 'error');
+      }
       throw err;
     }
   };
@@ -224,6 +275,7 @@ export const AppProvider = ({ children }) => {
     setUserRole('peserta');
     setActivePesertaId(null);
     localStorage.removeItem('admitra_active_id');
+    localStorage.removeItem('admitra_user');
     showToast('Anda telah keluar dari sistem.');
   };
 

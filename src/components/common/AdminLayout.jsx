@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { NavLink, Outlet, useNavigate, Link } from 'react-router-dom';
 import { 
   LayoutDashboard, 
@@ -10,10 +10,6 @@ import {
   User, 
   Menu, 
   X, 
-  ShieldCheck,
-  RotateCcw,
-  Bell,
-  Sparkles,
   ArrowRightLeft
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -28,20 +24,34 @@ const adminNavItems = [
 ];
 
 const AdminLayout = () => {
-  const { pesertaList, switchUser, resetAllData } = useApp();
+  const { pesertaList, currentUser, switchUser, logoutUser, showToast } = useApp();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigate = useNavigate();
 
+  // Proteksi halaman: hanya boleh diakses jika sudah login sebagai admin
+  useEffect(() => {
+    if (!currentUser || currentUser.role !== 'admin') {
+      navigate('/login', { replace: true });
+    }
+  }, [currentUser, navigate]);
+
+  // Baca kolom snake_case dari Supabase
   const pendingVerificationCount = pesertaList.filter(
-    p => p.statusVerifikasi === 'Menunggu' || p.statusVerifikasi === 'Perbaikan'
+    p => p.status_verifikasi === 'Menunggu' || p.status_verifikasi === 'Perbaikan'
   ).length;
 
   const handleSwitchToPeserta = () => {
-    switchUser('peserta', 'P001');
+    const firstPeserta = pesertaList[0];
+    if (!firstPeserta) {
+      showToast('Belum ada data peserta untuk ditinjau.', 'warning');
+      return;
+    }
+    switchUser('peserta', firstPeserta.id);
     navigate('/peserta/dashboard');
   };
 
   const handleLogout = () => {
+    logoutUser();
     navigate('/login');
   };
 
@@ -134,16 +144,7 @@ const AdminLayout = () => {
             className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-indigo-300 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/25 rounded-xl transition-colors"
           >
             <ArrowRightLeft className="w-3.5 h-3.5" />
-            Beralih ke Portal Siswa
-          </button>
-          
-          <button
-            onClick={resetAllData}
-            className="w-full flex items-center justify-center gap-2 px-3 py-1.5 text-[11px] font-medium text-slate-400 hover:text-slate-200 hover:bg-slate-800/70 rounded-xl transition-colors"
-            title="Kembalikan dummy data ke awal"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            Reset Data Dummy
+            Pratinjau Portal Siswa
           </button>
 
           <button
@@ -186,7 +187,7 @@ const AdminLayout = () => {
               className="hidden sm:inline-flex items-center gap-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200/80 shadow-sm px-3.5 py-2 rounded-xl transition-colors"
             >
               <User className="w-3.5 h-3.5 text-indigo-600" />
-              Lihat Tampilan Siswa
+              Pratinjau Siswa
             </button>
             <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white font-semibold flex items-center justify-center text-xs shadow-sm">
               AD
@@ -204,4 +205,3 @@ const AdminLayout = () => {
 };
 
 export default AdminLayout;
-
