@@ -1,18 +1,12 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { 
   Users, 
   FileCheck2, 
   Clock, 
   Trophy, 
-  ArrowRight, 
   Download, 
-  Eye, 
-  TrendingUp, 
-  Building2, 
-  AlertCircle,
-  FileText,
-  BarChart3
+  Eye
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import StatCard from '../../components/common/StatCard';
@@ -20,20 +14,21 @@ import Badge from '../../components/common/Badge';
 
 const DashboardAdmin = () => {
   const { pesertaList, kuotaPenerimaan, showToast } = useApp();
-  const navigate = useNavigate();
 
   const totalPeserta = pesertaList.length;
 
   // Helper: baca field yang mungkin camelCase (lokal) atau snake_case (Supabase)
-  const sv  = (p) => p.statusVerifikasi  ?? p.status_verifikasi  ?? '';
-  const ss  = (p) => p.statusSeleksi     ?? p.status_seleksi     ?? '';
+  const sv = (p) => p.statusVerifikasi ?? p.status_verifikasi ?? '';
+  const ss = (p) => p.statusSeleksi    ?? p.status_seleksi    ?? '';
 
   const terverifikasiCount = pesertaList.filter(p => sv(p) === 'Terverifikasi').length;
   const menungguCount      = pesertaList.filter(p => sv(p) === 'Menunggu' || sv(p) === 'Perbaikan').length;
   const lolosCount         = pesertaList.filter(p => ss(p) === 'Lolos').length;
 
+  const verifikasiPct = totalPeserta > 0 ? Math.round((terverifikasiCount / totalPeserta) * 100) : 0;
+
   const handleExportData = () => {
-    showToast('Mengekspor Rekapitulasi Data PPDB 2025 ke format Excel / CSV...');
+    showToast('Mengekspor Rekapitulasi Data PPDB ke format Excel / CSV...');
   };
 
   return (
@@ -48,7 +43,7 @@ const DashboardAdmin = () => {
             Dashboard Utama Administrator
           </h2>
           <p className="text-xs sm:text-sm text-slate-500">
-            Kelola pendaftaran, validasi berkas fisik & digital, serta penetapan hasil seleksi siswa.
+            Kelola pendaftaran, validasi berkas fisik &amp; digital, serta penetapan hasil seleksi siswa.
           </p>
         </div>
 
@@ -82,7 +77,7 @@ const DashboardAdmin = () => {
         <StatCard
           title="Berkas Terverifikasi"
           value={terverifikasiCount}
-          subtext={`${Math.round((terverifikasiCount / totalPeserta) * 100)}% dari total pendaftar`}
+          subtext={`${verifikasiPct}% dari total pendaftar`}
           icon={FileCheck2}
           color="teal"
         />
@@ -96,7 +91,7 @@ const DashboardAdmin = () => {
         <StatCard
           title="Peserta Lolos Seleksi"
           value={lolosCount}
-          subtext={`Dari kuota total ${kuotaPenerimaan.totalKuota} siswa`}
+          subtext={`Dari kuota total ${kuotaPenerimaan?.totalKuota ?? 360} siswa`}
           icon={Trophy}
           color="emerald"
         />
@@ -119,12 +114,12 @@ const DashboardAdmin = () => {
 
           <div className="space-y-4">
             {[
-              { nama: 'Prestasi',     count: pesertaList.filter(p => p.jalur === 'Prestasi').length,     color: 'bg-blue-500'   },
-              { nama: 'Beasiswa/KIP', count: pesertaList.filter(p => p.jalur === 'Beasiswa/KIP').length, color: 'bg-amber-500'  },
-              { nama: 'Afirmasi',     count: pesertaList.filter(p => p.jalur === 'Afirmasi').length,     color: 'bg-purple-500' },
-              { nama: 'Zonasi',       count: pesertaList.filter(p => p.jalur === 'Zonasi').length,       color: 'bg-teal-500'   },
+              { nama: 'Reguler / Mandiri', count: pesertaList.filter(p => p.jalur === 'Reguler' || p.jalur === 'Reguler / Mandiri' || p.jalur === 'Mandiri').length, color: 'bg-teal-500'   },
+              { nama: 'Prestasi',          count: pesertaList.filter(p => p.jalur === 'Prestasi').length,          color: 'bg-blue-500'   },
+              { nama: 'Beasiswa / KIP',    count: pesertaList.filter(p => p.jalur === 'Beasiswa/KIP' || p.jalur === 'Beasiswa / KIP').length, color: 'bg-amber-500'  },
+              { nama: 'Afirmasi Yayasan',  count: pesertaList.filter(p => p.jalur === 'Afirmasi' || p.jalur === 'Afirmasi Yayasan').length,   color: 'bg-purple-500' },
             ].map((j, idx) => {
-              const pct = Math.round((j.count / totalPeserta) * 100);
+              const pct = totalPeserta > 0 ? Math.round((j.count / totalPeserta) * 100) : 0;
               return (
                 <div key={idx} className="space-y-1.5">
                   <div className="flex justify-between text-xs font-semibold">
@@ -186,30 +181,38 @@ const DashboardAdmin = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {pesertaList.slice(0, 6).map((p) => (
-                  <tr key={p.id} className="hover:bg-slate-50/60 transition">
-                    <td className="py-3 px-3 font-mono font-bold text-slate-700">{p.id}</td>
-                    <td className="py-3 px-3 font-semibold text-slate-800">
-                      <div>{p.nama}</div>
-                      <div className="text-[10px] text-slate-400 font-normal">{p.sekolah?.namaSekolah}</div>
-                    </td>
-                    <td className="py-3 px-3">
-                      <span className="font-semibold text-slate-700">{p.jalur}</span>
-                    </td>
-                    <td className="py-3 px-3">
-                      <Badge status={p.statusVerifikasi} size="sm" />
-                    </td>
-                    <td className="py-3 px-3 text-right">
-                      <Link
-                        to="/admin/verifikasi"
-                        className="p-1.5 rounded-lg text-teal-600 hover:bg-teal-50 inline-block"
-                        title="Verifikasi dokumen"
-                      >
-                        <Eye className="w-4 h-4" />
-                      </Link>
+                {pesertaList.length === 0 ? (
+                  <tr>
+                    <td colSpan="5" className="py-8 text-center text-slate-400 text-xs">
+                      Belum ada data pendaftar yang masuk.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  pesertaList.slice(0, 6).map((p) => (
+                    <tr key={p.id} className="hover:bg-slate-50/60 transition">
+                      <td className="py-3 px-3 font-mono font-bold text-slate-700">{p.id}</td>
+                      <td className="py-3 px-3 font-semibold text-slate-800">
+                        <div>{p.nama}</div>
+                        <div className="text-[10px] text-slate-400 font-normal">{p.sekolah?.namaSekolah}</div>
+                      </td>
+                      <td className="py-3 px-3">
+                        <span className="font-semibold text-slate-700">{p.jalur}</span>
+                      </td>
+                      <td className="py-3 px-3">
+                        <Badge status={sv(p)} size="sm" />
+                      </td>
+                      <td className="py-3 px-3 text-right">
+                        <Link
+                          to="/admin/verifikasi"
+                          className="p-1.5 rounded-lg text-teal-600 hover:bg-teal-50 inline-block"
+                          title="Verifikasi dokumen"
+                        >
+                          <Eye className="w-4 h-4" />
+                        </Link>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -221,4 +224,3 @@ const DashboardAdmin = () => {
 };
 
 export default DashboardAdmin;
-

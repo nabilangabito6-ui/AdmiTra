@@ -1,19 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  BarChart3, 
   TrendingUp, 
   Users, 
-  MapPin, 
   GraduationCap, 
   Download, 
   Award, 
-  ShieldCheck, 
-  CheckCircle2,
   BrainCircuit,
   Binary,
   LineChart,
   Sparkles,
-  Calculator,
   RefreshCw,
   Sliders
 } from 'lucide-react';
@@ -23,7 +18,7 @@ import StatCard from '../../components/common/StatCard';
 import Badge from '../../components/common/Badge';
 
 const AnalisisData = () => {
-  const { pesertaList, kuotaPenerimaan, showToast } = useApp();
+  const { pesertaList, showToast } = useApp();
 
   const [scienceData, setScienceData] = useState(null);
   const [loadingScience, setLoadingScience] = useState(false);
@@ -32,7 +27,7 @@ const AnalisisData = () => {
   const [simScore, setSimScore] = useState(86.5);
   const [simVerif, setSimVerif] = useState('Terverifikasi');
   const [simJalur, setSimJalur] = useState('Prestasi');
-  const [simJarak, setSimJarak] = useState(2.5);
+  const [simTesMasuk, setSimTesMasuk] = useState(85.0);
   const [simPrestasi, setSimPrestasi] = useState(true);
   const [simKip, setSimKip] = useState(false);
   const [simResult, setSimResult] = useState(null);
@@ -42,11 +37,16 @@ const AnalisisData = () => {
   const lakiCount = pesertaList.filter(p => p.jenisKelamin === 'Laki-laki').length;
   const perempuanCount = pesertaList.filter(p => p.jenisKelamin === 'Perempuan').length;
 
-  const rataNilaiRapor = (pesertaList.reduce((acc, p) => acc + (p.sekolah?.nilaiRataRata || 0), 0) / total).toFixed(2);
-  const rataSkorAkhir = (pesertaList.reduce((acc, p) => acc + (p.skorAkhir || 0), 0) / total).toFixed(2);
+  const rataNilaiRapor = total > 0
+    ? (pesertaList.reduce((acc, p) => acc + (p.sekolah?.nilaiRataRata || 0), 0) / total).toFixed(2)
+    : '0.00';
+
+  const rataSkorAkhir = total > 0
+    ? (pesertaList.reduce((acc, p) => acc + (p.skorAkhir || 0), 0) / total).toFixed(2)
+    : '0.00';
 
   const lolosCount = pesertaList.filter(p => p.statusSeleksi === 'Lolos').length;
-  const persentaseLolos = Math.round((lolosCount / total) * 100);
+  const persentaseLolos = total > 0 ? Math.round((lolosCount / total) * 100) : 0;
 
   const fetchScienceData = async () => {
     setLoadingScience(true);
@@ -69,10 +69,13 @@ const AnalisisData = () => {
   const handleRunSimulator = async () => {
     setSimLoading(true);
     try {
+      // Konversi skor tes masuk (60-100) ke parameter jarak kompatibel backend agar tidak mengubah kontrak API
+      const mappedParam = Number(Math.max(0.5, ((100 - simTesMasuk) / 40) * 10).toFixed(1));
+
       const [nbRes, svmRes] = await Promise.all([
         api.science.recommendJalur({
           nilaiRapor: simScore,
-          jarakRumahKm: simJarak,
+          jarakRumahKm: mappedParam,
           punyaPrestasi: simPrestasi,
           punyaKip: simKip,
           pindahTugas: simJalur === 'Perpindahan Tugas'
@@ -96,19 +99,20 @@ const AnalisisData = () => {
     }
   };
 
-  // Group by Track
-  const jalurStats = [
-    { name: 'Zonasi', count: pesertaList.filter(p => p.jalur === 'Zonasi').length, color: 'bg-teal-500' },
-    { name: 'Prestasi', count: pesertaList.filter(p => p.jalur === 'Prestasi').length, color: 'bg-blue-500' },
-    { name: 'Afirmasi', count: pesertaList.filter(p => p.jalur === 'Afirmasi').length, color: 'bg-amber-500' },
-    { name: 'Perpindahan Tugas', count: pesertaList.filter(p => p.jalur === 'Perpindahan Tugas').length, color: 'bg-purple-500' },
-  ];
-
   const handleExportReport = () => {
-    showToast('Mengunduh Laporan Eksekutif Analisis Data PPDB 2025 (PDF)...');
+    showToast('Mengunduh Laporan Eksekutif Analisis Data PPDB 2026 (PDF)...');
   };
 
   const regData = scienceData?.regressionForecast;
+
+  // Normalisasi label jalur dari backend jika masih mengandung istilah lama
+  const formatLabelJalur = (label) => {
+    if (!label) return '-';
+    if (label === 'Zonasi') return 'Reguler / Mandiri';
+    if (label === 'Afirmasi') return 'Beasiswa / KIP & Afirmasi';
+    if (label === 'Perpindahan Tugas') return 'Khusus / Tahfidz Yayasan';
+    return label;
+  };
 
   return (
     <div className="space-y-6">
@@ -116,10 +120,10 @@ const AnalisisData = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs">
         <div>
           <span className="text-xs font-bold uppercase tracking-wider text-teal-700 bg-teal-50 px-3 py-1 rounded-full border border-teal-200">
-            Laporan Analitik & 3 Model Sains Data
+            Laporan Analitik &amp; 3 Model Sains Data
           </span>
           <h2 className="text-xl sm:text-2xl font-black text-slate-800 mt-2">
-            Analisis Data & Machine Learning PPDB
+            Analisis Data &amp; Machine Learning PPDB
           </h2>
           <p className="text-xs sm:text-sm text-slate-500">
             Terintegrasi dengan Naive Bayes (Jalur), Support Vector Machine (Kelulusan), dan Regresi Linier (Prediksi Kuota).
@@ -190,7 +194,7 @@ const AnalisisData = () => {
             </span>
             <h3 className="text-base font-bold text-slate-800 mt-1">Naive Bayes Classifier</h3>
             <p className="text-xs text-slate-500 mt-1">
-              Rekomendasi Jalur PPDB berbasis probabilitas posterior multi-variabel (Jarak, Nilai, KIP, Prestasi).
+              Rekomendasi Jalur PPDB berbasis probabilitas posterior multi-variabel (Nilai Rapor, Tes Masuk, KIP, Prestasi).
             </p>
           </div>
           <div className="pt-2 border-t border-slate-100 text-xs text-teal-800 font-semibold flex items-center justify-between">
@@ -246,7 +250,7 @@ const AnalisisData = () => {
           <div>
             <span className="text-xs font-bold text-amber-600 uppercase tracking-wider">Sains Data 3: Proyeksi Regresi Linier</span>
             <h3 className="text-base sm:text-lg font-bold text-slate-800 mt-0.5">
-              Prediksi Laju Pendaftaran & Keterisian Kuota (Total 360 Siswa)
+              Prediksi Laju Pendaftaran &amp; Keterisian Kuota (Total 360 Siswa)
             </h3>
             <p className="text-xs text-slate-400">
               Persamaan: <code className="bg-slate-100 px-1.5 py-0.5 rounded font-mono font-bold text-slate-700">{regData?.equation || 'y = 59.90x - 17.50'}</code> • Koefisien Determinasi R² = <b className="text-amber-700 font-mono">{regData?.rSquared || '0.999'}</b>
@@ -254,7 +258,7 @@ const AnalisisData = () => {
           </div>
           <div className="px-3.5 py-2 rounded-2xl bg-amber-50 border border-amber-200 text-right">
             <span className="text-[10px] text-amber-800 font-bold block uppercase">Estimasi Kuota Habis:</span>
-            <span className="text-xs font-black text-amber-900">{regData?.saturationDateEstimated || '22 Jan 2025'}</span>
+            <span className="text-xs font-black text-amber-900">{regData?.saturationDateEstimated || '22 Jan 2026'}</span>
           </div>
         </div>
 
@@ -303,13 +307,13 @@ const AnalisisData = () => {
         </div>
       </div>
 
-      {/* SECTION: SVM CLASSIFICATION RESULTS ACROSS 10 PARTICIPANTS */}
+      {/* SECTION: SVM CLASSIFICATION RESULTS ACROSS PARTICIPANTS */}
       <div className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-sm space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
           <div>
             <span className="text-xs font-bold text-blue-600 uppercase tracking-wider">Sains Data 2: Model Klasifikasi SVM</span>
             <h3 className="text-base sm:text-lg font-bold text-slate-800 mt-0.5">
-              Evaluasi Hyperplane SVM Terhadap 10 Peserta PPDB
+              Evaluasi Hyperplane SVM Terhadap Peserta PPDB
             </h3>
             <p className="text-xs text-slate-400">
               Evaluasi jarak margin pemisah hyperplane dan probabilitas kelulusan (Platt Scaling Sigmoid)
@@ -342,7 +346,7 @@ const AnalisisData = () => {
                   <tr key={item.id} className="hover:bg-slate-50/70 transition">
                     <td className="py-3 px-3 font-mono font-bold text-slate-700">{item.id}</td>
                     <td className="py-3 px-3 font-bold text-slate-800">{item.nama}</td>
-                    <td className="py-3 px-3 text-slate-600">{item.jalur}</td>
+                    <td className="py-3 px-3 text-slate-600">{formatLabelJalur(item.jalur)}</td>
                     <td className="py-3 px-3 font-mono font-bold text-teal-700">{item.skor}</td>
                     <td className="py-3 px-3">
                       <Badge status={item.statusVerifikasi} size="sm" />
@@ -381,7 +385,7 @@ const AnalisisData = () => {
                 Live Science Simulator (Uji Model Sains Data)
               </h3>
               <p className="text-xs text-slate-400">
-                Ubah parameter input untuk menguji output Naive Bayes & SVM secara instan dari backend.
+                Ubah parameter input untuk menguji output Naive Bayes &amp; SVM secara instan dari backend.
               </p>
             </div>
           </div>
@@ -415,15 +419,15 @@ const AnalisisData = () => {
 
           <div>
             <label className="block text-slate-400 font-bold uppercase text-[10px] mb-1">
-              Jarak Domisili: <span className="text-teal-400 font-mono font-bold">{simJarak} km</span>
+              Skor Tes Masuk / Wawancara: <span className="text-teal-400 font-mono font-bold">{simTesMasuk}</span>
             </label>
             <input
               type="range"
-              min="0.5"
-              max="15.0"
+              min="60"
+              max="100"
               step="0.5"
-              value={simJarak}
-              onChange={(e) => setSimJarak(parseFloat(e.target.value))}
+              value={simTesMasuk}
+              onChange={(e) => setSimTesMasuk(parseFloat(e.target.value))}
               className="w-full accent-teal-400"
             />
           </div>
@@ -453,9 +457,9 @@ const AnalisisData = () => {
               onChange={(e) => setSimJalur(e.target.value)}
               className="w-full p-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-semibold"
             >
-              <option value="Zonasi">Jalur Reguler (Tes Akademik & Wawancara)</option>
-              <option value="Prestasi">Jalur Prestasi (Nilai Rapor & Piagam)</option>
-              <option value="Afirmasi">Jalur Beasiswa / KIP & Afirmasi</option>
+              <option value="Reguler / Mandiri">Jalur Reguler / Mandiri (Tes Akademik &amp; Wawancara)</option>
+              <option value="Prestasi">Jalur Prestasi (Nilai Rapor &amp; Piagam)</option>
+              <option value="Afirmasi">Jalur Beasiswa / KIP &amp; Afirmasi</option>
               <option value="Perpindahan Tugas">Jalur Khusus (Tahfidz / Program Unggulan Yayasan)</option>
             </select>
           </div>
@@ -493,7 +497,7 @@ const AnalisisData = () => {
               <div className="flex justify-between items-center">
                 <span className="text-slate-300">Rekomendasi Jalur:</span>
                 <span className="text-sm font-bold text-teal-300 bg-teal-950 px-2 py-0.5 rounded border border-teal-800">
-                  {simResult.naiveBayes?.recommendedJalur} ({simResult.naiveBayes?.confidence}%)
+                  {formatLabelJalur(simResult.naiveBayes?.recommendedJalur)} ({simResult.naiveBayes?.confidence}%)
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 italic">

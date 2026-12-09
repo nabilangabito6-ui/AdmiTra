@@ -2,49 +2,54 @@ import React, { useState } from 'react';
 import { 
   Trophy, 
   Sparkles, 
-  CheckCircle2, 
-  XCircle, 
-  RotateCcw, 
-  Send, 
-  Download, 
-  Filter, 
-  Award, 
-  Settings,
-  AlertCircle
+  Send
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import Badge from '../../components/common/Badge';
 
 const Seleksi = () => {
-  const { pesertaList, updateSeleksiStatus, kuotaPenerimaan, showToast } = useApp();
+  const { pesertaList, updateSeleksiStatus, showToast } = useApp();
 
-  const [activeTab, setActiveTab] = useState('Semua'); // 'Semua', 'Zonasi', 'Prestasi', 'Afirmasi', 'Perpindahan Tugas'
+  const [activeTab, setActiveTab] = useState('Semua'); // 'Semua', 'Reguler / Mandiri', 'Prestasi', 'Beasiswa / KIP', 'Afirmasi Yayasan'
   const [passingGrade, setPassingGrade] = useState(75.0);
 
+  // Normalisasi nama jalur agar cocok dengan data lama maupun baru
+  const matchJalur = (jalurPeserta, tab) => {
+    if (tab === 'Semua') return true;
+    if (tab === 'Reguler / Mandiri') {
+      return jalurPeserta === 'Reguler / Mandiri' || jalurPeserta === 'Reguler' || jalurPeserta === 'Mandiri';
+    }
+    if (tab === 'Beasiswa / KIP') {
+      return jalurPeserta === 'Beasiswa / KIP' || jalurPeserta === 'Beasiswa/KIP';
+    }
+    if (tab === 'Afirmasi Yayasan') {
+      return jalurPeserta === 'Afirmasi Yayasan' || jalurPeserta === 'Afirmasi';
+    }
+    return jalurPeserta === tab;
+  };
+
   const filteredList = pesertaList
-    .filter(p => activeTab === 'Semua' || p.jalur === activeTab)
+    .filter(p => matchJalur(p.jalur, activeTab))
     .sort((a, b) => (b.skorAkhir || 0) - (a.skorAkhir || 0));
 
   // Run automatic ranking algorithm
   const handleAutoRanking = () => {
-    // Rank each path independently
-    const tracks = ['Zonasi', 'Prestasi', 'Afirmasi', 'Perpindahan Tugas'];
+    const tracks = ['Reguler / Mandiri', 'Prestasi', 'Beasiswa / KIP', 'Afirmasi Yayasan'];
     
     tracks.forEach(track => {
       const candidates = pesertaList
-        .filter(p => p.jalur === track)
+        .filter(p => matchJalur(p.jalur, track))
         .sort((a, b) => (b.skorAkhir || 0) - (a.skorAkhir || 0));
 
       candidates.forEach((cand, idx) => {
         const rank = idx + 1;
-        // Check if verified and score is above passing grade
         const isEligible = cand.statusVerifikasi === 'Terverifikasi' && (cand.skorAkhir || 0) >= passingGrade;
         const newStatus = isEligible ? 'Lolos' : 'Tidak Lolos';
         updateSeleksiStatus(cand.id, newStatus, rank, cand.skorAkhir);
       });
     });
 
-    showToast('Perankingan otomatis berhasil dikalkulasi sesuai skor dan kuota!');
+    showToast('Perankingan otomatis berhasil dikalkulasi sesuai skor dan kuota yayasan!');
   };
 
   const handlePublishResults = () => {
@@ -64,13 +69,13 @@ const Seleksi = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs">
         <div>
           <span className="text-xs font-bold uppercase tracking-wider text-teal-700 bg-teal-50 px-3 py-1 rounded-full border border-teal-200">
-            Engine Seleksi & Kuota
+            Engine Seleksi &amp; Kuota
           </span>
           <h2 className="text-xl sm:text-2xl font-black text-slate-800 mt-2">
-            Seleksi & Perankingan Peserta PPDB
+            Seleksi &amp; Perankingan Peserta PPDB
           </h2>
           <p className="text-xs sm:text-sm text-slate-500">
-            Penetapan peringkat objektif berbasis skor gabungan akademik, portofolio, dan jarak domisili.
+            Penetapan peringkat objektif berbasis skor akademik, portofolio prestasi, dan kriteria seleksi lembaga.
           </p>
         </div>
 
@@ -125,7 +130,7 @@ const Seleksi = () => {
 
       {/* Track Tabs */}
       <div className="flex bg-white p-1.5 rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto text-xs font-bold">
-        {['Semua', 'Zonasi', 'Prestasi', 'Afirmasi', 'Perpindahan Tugas'].map((tab) => (
+        {['Semua', 'Reguler / Mandiri', 'Prestasi', 'Beasiswa / KIP', 'Afirmasi Yayasan'].map((tab) => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
@@ -139,7 +144,7 @@ const Seleksi = () => {
             <span className={`px-2 py-0.5 rounded-full text-[10px] ${
               activeTab === tab ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-500'
             }`}>
-              {tab === 'Semua' ? pesertaList.length : pesertaList.filter(p => p.jalur === tab).length}
+              {pesertaList.filter(p => matchJalur(p.jalur, tab)).length}
             </span>
           </button>
         ))}
@@ -176,55 +181,62 @@ const Seleksi = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredList.map((p, idx) => {
-                const rankNum = idx + 1;
-                const isLolos = p.statusSeleksi === 'Lolos';
+              {filteredList.length === 0 ? (
+                <tr>
+                  <td colSpan="8" className="py-8 text-center text-slate-400 text-xs">
+                    Belum ada peserta pada jalur {activeTab}.
+                  </td>
+                </tr>
+              ) : (
+                filteredList.map((p, idx) => {
+                  const rankNum = idx + 1;
+                  const isLolos = p.statusSeleksi === 'Lolos';
 
-                return (
-                  <tr key={p.id} className="hover:bg-slate-50/70 transition">
-                    <td className="py-3.5 px-4 font-bold font-mono text-slate-800">
-                      <div className="flex items-center gap-2">
-                        <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs ${
-                          rankNum <= 3 ? 'bg-amber-100 text-amber-800 font-black' : 'bg-slate-100 text-slate-600'
-                        }`}>
-                          {rankNum}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4 font-mono font-bold text-slate-600">{p.id}</td>
-                    <td className="py-3.5 px-4 font-bold text-slate-800">
-                      <div>{p.nama}</div>
-                      <div className="text-[10px] text-slate-400 font-normal">{p.pilihanJurusan1}</div>
-                    </td>
-                    <td className="py-3.5 px-4 text-slate-600">{p.sekolah?.namaSekolah}</td>
-                    <td className="py-3.5 px-4 font-semibold text-slate-700">{p.jalur}</td>
-                    <td className="py-3.5 px-4 font-mono font-bold text-teal-700 text-sm">
-                      {p.skorAkhir || '-'}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <Badge status={p.statusVerifikasi} size="sm" />
-                    </td>
-                    <td className="py-3.5 px-4">
-                      {/* Interactive Manual Override Selection Selector */}
-                      <select
-                        value={p.statusSeleksi}
-                        onChange={(e) => handleManualChange(p.id, e.target.value)}
-                        className={`text-xs font-bold py-1.5 px-2.5 rounded-xl border focus:outline-none transition ${
-                          isLolos 
-                            ? 'bg-emerald-50 text-emerald-800 border-emerald-300' 
-                            : p.statusSeleksi === 'Tidak Lolos'
-                            ? 'bg-rose-50 text-rose-800 border-rose-300'
-                            : 'bg-amber-50 text-amber-800 border-amber-300'
-                        }`}
-                      >
-                        <option value="Lolos">Lolos Seleksi</option>
-                        <option value="Tidak Lolos">Tidak Lolos</option>
-                        <option value="Dalam Proses">Dalam Proses</option>
-                      </select>
-                    </td>
-                  </tr>
-                );
-              })}
+                  return (
+                    <tr key={p.id} className="hover:bg-slate-50/70 transition">
+                      <td className="py-3.5 px-4 font-bold font-mono text-slate-800">
+                        <div className="flex items-center gap-2">
+                          <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs ${
+                            rankNum <= 3 ? 'bg-amber-100 text-amber-800 font-black' : 'bg-slate-100 text-slate-600'
+                          }`}>
+                            {rankNum}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4 font-mono font-bold text-slate-600">{p.id}</td>
+                      <td className="py-3.5 px-4 font-bold text-slate-800">
+                        <div>{p.nama}</div>
+                        <div className="text-[10px] text-slate-400 font-normal">{p.pilihanJurusan1}</div>
+                      </td>
+                      <td className="py-3.5 px-4 text-slate-600">{p.sekolah?.namaSekolah}</td>
+                      <td className="py-3.5 px-4 font-semibold text-slate-700">{p.jalur}</td>
+                      <td className="py-3.5 px-4 font-mono font-bold text-teal-700 text-sm">
+                        {p.skorAkhir || '-'}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <Badge status={p.statusVerifikasi} size="sm" />
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <select
+                          value={p.statusSeleksi}
+                          onChange={(e) => handleManualChange(p.id, e.target.value)}
+                          className={`text-xs font-bold py-1.5 px-2.5 rounded-xl border focus:outline-none transition ${
+                            isLolos 
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-300' 
+                              : p.statusSeleksi === 'Tidak Lolos'
+                              ? 'bg-rose-50 text-rose-800 border-rose-300'
+                              : 'bg-amber-50 text-amber-800 border-amber-300'
+                          }`}
+                        >
+                          <option value="Lolos">Lolos Seleksi</option>
+                          <option value="Tidak Lolos">Tidak Lolos</option>
+                          <option value="Dalam Proses">Dalam Proses</option>
+                        </select>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
@@ -234,4 +246,3 @@ const Seleksi = () => {
 };
 
 export default Seleksi;
-
