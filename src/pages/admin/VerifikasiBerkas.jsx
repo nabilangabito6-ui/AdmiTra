@@ -1,16 +1,16 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { 
   CheckCircle2, 
   XCircle, 
   AlertTriangle, 
   Eye, 
   Search, 
-  Save, 
   File, 
   FileText,
   ScanText,
   UploadCloud,
-  PencilLine
+  PencilLine,
+  ExternalLink
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import Badge from '../../components/common/Badge';
@@ -22,6 +22,8 @@ const docLabelMap = {
   ijazahSkl: 'Surat Keterangan Lulus / Ijazah',
   pasFoto: 'Pas Foto 3x4',
   sertifikatPrestasi: 'Sertifikat / Piagam Prestasi',
+  kartuKip: 'Kartu KIP / Surat Keterangan Beasiswa',
+  sktm: 'SKTM / Dokumen Afirmasi Yayasan',
 };
 
 const getOcrStatus = (docKey, doc) => {
@@ -60,9 +62,7 @@ const getOcrStatus = (docKey, doc) => {
     fileName.includes('buram') ||
     fileName.includes('miring') ||
     note.includes('buram') ||
-    note.includes('miring') ||
-    docKey === 'aktaKelahiran' ||
-    docKey === 'sertifikatPrestasi';
+    note.includes('miring');
 
   if (needsManual) {
     return {
@@ -84,16 +84,11 @@ const getOcrStatus = (docKey, doc) => {
 const VerifikasiBerkas = () => {
   const { pesertaList, updateVerification, showToast } = useApp();
 
-  const [selectedPesertaId, setSelectedPesertaId] = useState(pesertaList[0]?.id || 'P001');
-  const [filterTab, setFilterTab] = useState('Semua'); // 'Semua', 'Menunggu', 'Perbaikan', 'Terverifikasi', 'Ditolak'
+  const [selectedPesertaId, setSelectedPesertaId] = useState(null);
+  const [filterTab, setFilterTab] = useState('Semua');
   const [searchTerm, setSearchTerm] = useState('');
-  
-  // Document modal preview
   const [previewDoc, setPreviewDoc] = useState(null);
 
-  // Local overrides for document checks & manual data editing when photo is skewed/blurry
-  const [docOverrides, setDocOverrides] = useState({});
-  const [manualOverrides, setManualOverrides] = useState({});
   const [editModal, setEditModal] = useState({
     isOpen: false,
     docKey: null,
@@ -107,44 +102,38 @@ const VerifikasiBerkas = () => {
     catatanManual: '',
   });
 
-  // Active participant merged with any manual data edits
-  const rawActivePeserta = pesertaList.find(p => p.id === selectedPesertaId) || pesertaList[0];
-  const activePeserta = rawActivePeserta
-    ? {
-        ...rawActivePeserta,
-        ...(manualOverrides[rawActivePeserta.id] || {}),
-        sekolah: {
-          ...(rawActivePeserta.sekolah || {}),
-          ...((manualOverrides[rawActivePeserta.id]?.sekolah) || {}),
-        },
-        berkas: {
-          ...(rawActivePeserta.berkas || {}),
-          ...(docOverrides[rawActivePeserta.id] || {}),
-        },
-      }
-    : null;
+  // Pilih peserta pertama otomatis saat data dari Supabase selesai dimuat
+  useEffect(() => {
+    if (!selectedPesertaId && pesertaList.length > 0) {
+      setSelectedPesertaId(pesertaList[0].id);
+      setCatatan(pesertaList[0].catatan_admin || '');
+    }
+  }, [pesertaList, selectedPesertaId]);
 
-  // Local state for admin note for active participant
-  const [catatan, setCatatan] = useState(activePeserta?.catatanAdmin || '');
+  const activePeserta =
+    pesertaList.find((p) => p.id === selectedPesertaId) || pesertaList[0] || null;
 
-  // Keep catatan in sync when switching participant
+  const [catatan, setCatatan] = useState('');
+
   const handleSelectPeserta = (id) => {
     setSelectedPesertaId(id);
-    const p = pesertaList.find(item => item.id === id);
-    setCatatan(p?.catatanAdmin || '');
+    const p = pesertaList.find((item) => item.id === id);
+    setCatatan(p?.catatan_admin || '');
   };
 
-  const filteredQueue = pesertaList.filter(p => {
+  const filteredQueue = pesertaList.filter((p) => {
     const namaStr = (p.nama || '').toLowerCase();
     const idStr = String(p.id ?? '').toLowerCase();
-    const matchSearch = namaStr.includes(searchTerm.toLowerCase()) || idStr.includes(searchTerm.toLowerCase());
+    const matchSearch =
+      namaStr.includes(searchTerm.toLowerCase()) || idStr.includes(searchTerm.toLowerCase());
+    const status = p.status_verifikasi || 'Menunggu';
     if (filterTab === 'Semua') return matchSearch;
-    if (filterTab === 'Menunggu') return matchSearch && (p.statusVerifikasi === 'Menunggu' || p.statusVerifikasi === 'Perbaikan');
-    return matchSearch && p.statusVerifikasi === filterTab;
+    if (filterTab === 'Menunggu') return matchSearch && (status === 'Menunggu' || status === 'Perbaikan');
+    return matchSearch && status === filterTab;
   });
 
-  // Handle single document status toggle / 1-click actions
-  const handleDocStatus = (docKey, status, customNote = null, extraFields = {}) => {
+  // Update status satu dokumen dan langsung simpan ke Supabase
+  const handleDocStatus = async (docKey, status, customNote = null, extraFields = {}) => {
     if (!activePeserta) return;
 
     const currentDoc = activePeserta.berkas?.[docKey] || {};
@@ -152,7 +141,7 @@ const VerifikasiBerkas = () => {
       status === 'Perbaikan'
         ? 'Foto berkas miring/buram. Mohon unggah ulang dokumen yang lebih jelas.'
         : status === 'Ditolak'
-        ? 'Dokumen buram atau tidak memenuhi syarat regulasi.'
+        ? 'Dokumen tidak memenuhi syarat regulasi.'
         : null;
 
     const updatedDoc = {
@@ -167,14 +156,6 @@ const VerifikasiBerkas = () => {
       [docKey]: updatedDoc,
     };
 
-    setDocOverrides((prev) => ({
-      ...prev,
-      [activePeserta.id]: {
-        ...(prev[activePeserta.id] || {}),
-        [docKey]: updatedDoc,
-      },
-    }));
-
     const nextCatatanAdmin =
       status === 'Perbaikan' && !catatan
         ? `Mohon unggah ulang ${docLabelMap[docKey] || docKey} karena foto miring/buram.`
@@ -184,20 +165,14 @@ const VerifikasiBerkas = () => {
       setCatatan(nextCatatanAdmin);
     }
 
-    updateVerification(activePeserta.id, {
+    await updateVerification(activePeserta.id, {
       statusVerifikasi: status === 'Perbaikan' ? 'Perbaikan' : undefined,
       berkasUpdates: updatedBerkas,
       catatanAdmin: nextCatatanAdmin,
     });
-
-    if (status === 'Terverifikasi') {
-      showToast(`${docLabelMap[docKey] || docKey} diterima.`);
-    } else if (status === 'Perbaikan') {
-      showToast(`Permintaan upload ulang dikirim untuk ${docLabelMap[docKey] || docKey}.`, 'warning');
-    }
   };
 
-  // Open 1-click Edit Manual Data modal
+  // Buka modal Edit Manual Data
   const handleOpenEditManual = (docKey = null, docTitle = '') => {
     if (!activePeserta) return;
     setEditModal({
@@ -216,51 +191,54 @@ const VerifikasiBerkas = () => {
     });
   };
 
-  const handleSaveEditManual = (e) => {
+  const handleSaveEditManual = async (e) => {
     e.preventDefault();
     if (!activePeserta) return;
 
-    const pesertaId = activePeserta.id;
-    setManualOverrides((prev) => ({
-      ...prev,
-      [pesertaId]: {
-        nama: editModal.nama,
-        nisn: editModal.nisn,
-        nik: editModal.nik,
-        jarakRumahKm: editModal.jarakRumahKm,
-        sekolah: {
-          namaSekolah: editModal.namaSekolah,
-          nilaiRataRata: editModal.nilaiRataRata,
-        },
-      },
-    }));
-
     const noteText = editModal.catatanManual?.trim() || catatan;
-    if (noteText) {
-      setCatatan(noteText);
+    if (noteText) setCatatan(noteText);
+
+    const manualFields = {
+      nama: editModal.nama,
+      nisn: editModal.nisn,
+      nik: editModal.nik,
+      nilai_rapor: Number(editModal.nilaiRataRata) || 0,
+      sekolah: {
+        ...(activePeserta.sekolah || {}),
+        namaSekolah: editModal.namaSekolah,
+        nilaiRataRata: editModal.nilaiRataRata,
+      },
+    };
+
+    let berkasUpdates = activePeserta.berkas || {};
+    if (editModal.docKey && berkasUpdates[editModal.docKey]) {
+      berkasUpdates = {
+        ...berkasUpdates,
+        [editModal.docKey]: {
+          ...berkasUpdates[editModal.docKey],
+          status: 'Terverifikasi',
+          catatan: null,
+          ocrManualVerified: true,
+        },
+      };
     }
 
-    if (editModal.docKey) {
-      handleDocStatus(editModal.docKey, 'Terverifikasi', null, {
-        ocrManualVerified: true,
-      });
-    } else {
-      updateVerification(pesertaId, {
-        catatanAdmin: noteText,
-      });
-      showToast('Data manual pendaftar berhasil disimpan.');
-    }
+    await updateVerification(activePeserta.id, {
+      catatanAdmin: noteText,
+      berkasUpdates,
+      manualFields,
+    });
 
     setEditModal((prev) => ({ ...prev, isOpen: false }));
   };
 
-  // Handle overall decision
-  const handleOverallDecision = (statusVerifikasi) => {
+  // Keputusan keseluruhan peserta
+  const handleOverallDecision = async (statusVerifikasi) => {
     if (!activePeserta) return;
-    // If approved, ensure all docs are marked Terverifikasi
+
     let berkasUpdates = { ...(activePeserta.berkas || {}) };
     if (statusVerifikasi === 'Terverifikasi') {
-      Object.keys(berkasUpdates).forEach(k => {
+      Object.keys(berkasUpdates).forEach((k) => {
         if (berkasUpdates[k]) {
           berkasUpdates[k] = {
             ...berkasUpdates[k],
@@ -269,18 +247,16 @@ const VerifikasiBerkas = () => {
           };
         }
       });
-      setDocOverrides((prev) => ({
-        ...prev,
-        [activePeserta.id]: berkasUpdates,
-      }));
     }
 
-    updateVerification(activePeserta.id, {
+    await updateVerification(activePeserta.id, {
       statusVerifikasi,
       catatanAdmin: catatan,
-      berkasUpdates
+      berkasUpdates,
     });
   };
+
+  const statusSaatIni = activePeserta?.status_verifikasi || 'Menunggu';
 
   return (
     <div className="space-y-6">
@@ -294,30 +270,28 @@ const VerifikasiBerkas = () => {
             Verifikasi & Validasi Berkas Siswa
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Periksa hasil pengecekan OCR otomatis serta gunakan aksi cepat 1-klik untuk verifikasi manual bila foto miring atau buram.
+            Periksa berkas asli yang diunggah peserta ke Supabase Storage dan tetapkan status verifikasinya.
           </p>
         </div>
       </div>
 
-      {/* Main Split Workbench: Queue List on Left, Active Review on Right */}
+      {/* Main Split Workbench */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         
         {/* Left: Queue List */}
         <div className="lg:col-span-4 bg-white rounded-xl border border-slate-200/80 p-4 shadow-sm space-y-4">
           <div className="space-y-2.5">
-            {/* Search */}
             <div className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Cari antrean..."
+                placeholder="Cari nama atau No. Reg..."
                 className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200/80 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-800"
               />
             </div>
 
-            {/* Filter pills */}
             <div className="flex gap-1 overflow-x-auto pb-1 text-[11px] font-semibold">
               {['Semua', 'Menunggu', 'Terverifikasi', 'Ditolak'].map((tab) => (
                 <button
@@ -335,7 +309,6 @@ const VerifikasiBerkas = () => {
             </div>
           </div>
 
-          {/* List items */}
           <div className="space-y-2 max-h-[620px] overflow-y-auto pr-1">
             {filteredQueue.map((p) => {
               const isSelected = p.id === activePeserta?.id;
@@ -350,13 +323,13 @@ const VerifikasiBerkas = () => {
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1">
-                    <span className="font-mono text-xs font-semibold text-slate-600">{p.id}</span>
-                    <Badge status={p.statusVerifikasi} size="sm" />
+                    <span className="font-mono text-xs font-semibold text-slate-600">No. {p.id}</span>
+                    <Badge status={p.status_verifikasi || 'Menunggu'} size="sm" />
                   </div>
                   <h4 className="text-xs sm:text-sm font-bold text-slate-800 truncate">{p.nama}</h4>
                   <div className="flex items-center justify-between text-[11px] text-slate-500 mt-1">
                     <span>Jalur: <b className="text-slate-700">{p.jalur}</b></span>
-                    <span>Skor: <b className="text-indigo-600 font-mono">{p.skorAkhir || '-'}</b></span>
+                    <span>Rapor: <b className="text-indigo-600 font-mono">{p.nilai_rapor || '-'}</b></span>
                   </div>
                 </div>
               );
@@ -367,12 +340,11 @@ const VerifikasiBerkas = () => {
         {/* Right: Verification Inspection Form */}
         <div className="lg:col-span-8 bg-white rounded-xl border border-slate-200/80 p-6 sm:p-8 shadow-sm space-y-6">
           
-          {/* Header of inspected applicant */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200/70">
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-mono font-semibold text-xs bg-slate-100 px-2.5 py-0.5 rounded-lg text-slate-700">
-                  {activePeserta?.id}
+                  No. Reg: {activePeserta?.id}
                 </span>
                 <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/80">
                   Jalur {activePeserta?.jalur}
@@ -380,22 +352,22 @@ const VerifikasiBerkas = () => {
               </div>
               <h3 className="text-lg sm:text-xl font-bold text-slate-800 mt-1.5">{activePeserta?.nama}</h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                NISN: {activePeserta?.nisn || '-'} • Asal: {activePeserta?.sekolah?.namaSekolah || '-'} • Jarak: {activePeserta?.jarakRumahKm ?? '-'} KM • Rata Rapor: {activePeserta?.sekolah?.nilaiRataRata ?? activePeserta?.nilai_rapor ?? '-'}
+                NISN: {activePeserta?.nisn || '-'} • Asal: {activePeserta?.sekolah?.namaSekolah || '-'} • Rata Rapor: {activePeserta?.sekolah?.nilaiRataRata ?? activePeserta?.nilai_rapor ?? '-'}
               </p>
             </div>
 
             <div className="flex items-center gap-2">
               <span className="text-xs text-slate-400">Status Saat Ini:</span>
-              <Badge status={activePeserta?.statusVerifikasi} />
+              <Badge status={statusSaatIni} />
             </div>
           </div>
 
-          {/* 1-Click Quick Action Bar for Committee */}
+          {/* 1-Click Quick Action Bar */}
           <div className="p-4 rounded-xl bg-slate-50/90 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <p className="text-xs font-bold text-slate-800">Aksi Cepat Panitia (1-Klik)</p>
               <p className="text-[11px] text-slate-500">
-                Gunakan aksi cepat untuk menyetujui, meminta upload ulang, atau mengedit data manual bila foto buram/miring.
+                Setujui seluruh berkas, minta unggah ulang, atau ubah data manual pendaftar.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -431,15 +403,15 @@ const VerifikasiBerkas = () => {
             </div>
           </div>
 
-          {/* Document list to review */}
+          {/* Document list */}
           <div className="space-y-4">
             <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Pemeriksaan Berkas & Hasil OCR Otomatis ({Object.entries(activePeserta?.berkas || {}).filter(([, d]) => Boolean(d)).length} Dokumen)
+              Pemeriksaan Berkas Digital ({Object.entries(activePeserta?.berkas || {}).filter(([, d]) => Boolean(d)).length} Dokumen)
             </h4>
 
             {Object.entries(activePeserta?.berkas || {}).filter(([, d]) => Boolean(d)).length === 0 && (
               <div className="p-6 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 text-center text-xs text-slate-500">
-                Belum ada dokumen yang diunggah peserta ini. Anda tetap dapat menggunakan tombol <b>Edit Manual Data</b> di atas bila diperlukan.
+                Belum ada dokumen yang diunggah peserta ini.
               </div>
             )}
 
@@ -463,7 +435,6 @@ const VerifikasiBerkas = () => {
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <h5 className="text-xs sm:text-sm font-bold text-slate-800">{docLabelMap[key] || key}</h5>
-                          {/* OCR Automatic Check Status Badge */}
                           <span
                             className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[11px] font-semibold ${
                               ocrInfo.status === 'jelas'
@@ -479,13 +450,13 @@ const VerifikasiBerkas = () => {
                         </div>
                         <p className="text-xs font-mono text-slate-500 truncate">{doc.nama}</p>
                         <p className="text-[11px] text-slate-400">
-                          Diunggah: {doc.tanggal || '2025-01-10'} • {ocrInfo.detail}
+                          Diunggah: {doc.tanggal || '-'} • {ocrInfo.detail}
                         </p>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
-                      <Badge status={doc.status} size="sm" />
+                      <Badge status={doc.status || 'Menunggu'} size="sm" />
                       <button
                         type="button"
                         onClick={() => setPreviewDoc({ docKey: key, title: docLabelMap[key] || key, ...doc })}
@@ -497,7 +468,7 @@ const VerifikasiBerkas = () => {
                     </div>
                   </div>
 
-                  {/* 1-Click Quick Actions per Document */}
+                  {/* Quick Actions per Document */}
                   <div className="pt-3 border-t border-slate-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <span className="text-[11px] text-slate-500 font-medium">Aksi cepat verifikasi berkas:</span>
                     <div className="flex flex-wrap items-center gap-2">
@@ -536,7 +507,6 @@ const VerifikasiBerkas = () => {
                     </div>
                   </div>
 
-                  {/* Rejection / Revision note */}
                   {doc.catatan && (
                     <p className="text-[11px] text-amber-800 italic bg-amber-50 p-2.5 rounded-xl border border-amber-200/80">
                       Catatan: {doc.catatan}
@@ -556,7 +526,7 @@ const VerifikasiBerkas = () => {
               rows={3}
               value={catatan}
               onChange={(e) => setCatatan(e.target.value)}
-              placeholder="Contoh: Seluruh berkas memenuhi syarat. Jarak zonasi tervalidasi 1.2 KM dari sekolah."
+              placeholder="Contoh: Seluruh berkas memenuhi syarat dan telah tervalidasi."
               className="w-full p-3 text-xs sm:text-sm rounded-xl border border-slate-200/80 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-800"
             />
           </div>
@@ -564,7 +534,7 @@ const VerifikasiBerkas = () => {
           {/* Final Action Decision Buttons */}
           <div className="pt-6 border-t border-slate-200/70 flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="text-xs text-slate-400">
-              Tindakan ini akan langsung memperbarui status siswa di portal.
+              Tindakan ini akan langsung memperbarui status siswa di Supabase.
             </div>
 
             <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
@@ -601,7 +571,7 @@ const VerifikasiBerkas = () => {
 
       </div>
 
-      {/* Doc Preview Modal */}
+      {/* Doc Preview Modal (Menampilkan File Asli dari Supabase Storage) */}
       <Modal
         isOpen={!!previewDoc}
         onClose={() => setPreviewDoc(null)}
@@ -612,19 +582,40 @@ const VerifikasiBerkas = () => {
             <div className="flex items-center justify-between p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl">
               <div>
                 <p className="text-xs font-bold text-slate-800">{previewDoc.nama}</p>
-                <p className="text-[11px] text-slate-500 font-mono">Status: {previewDoc.status}</p>
+                <p className="text-[11px] text-slate-500 font-mono">Status: {previewDoc.status || 'Menunggu'}</p>
               </div>
-              <Badge status={previewDoc.status} />
+              <Badge status={previewDoc.status || 'Menunggu'} />
             </div>
 
-            <div className="border-2 border-dashed border-slate-200 rounded-xl p-10 bg-slate-50 text-center space-y-3">
-              <div className="w-16 h-16 mx-auto rounded-full bg-indigo-50 border border-indigo-200/80 flex items-center justify-center text-indigo-600">
-                <FileText className="w-8 h-8" />
-              </div>
+            <div className="border-2 border-dashed border-slate-200 rounded-xl p-6 bg-slate-50 text-center space-y-3">
+              {previewDoc.url && /\.(jpe?g|png|webp)$/i.test(previewDoc.nama || '') ? (
+                <img
+                  src={previewDoc.url}
+                  alt={previewDoc.nama}
+                  className="max-h-80 mx-auto rounded-xl border border-slate-200 shadow-sm object-contain"
+                />
+              ) : (
+                <div className="w-16 h-16 mx-auto rounded-full bg-indigo-50 border border-indigo-200/80 flex items-center justify-center text-indigo-600">
+                  <FileText className="w-8 h-8" />
+                </div>
+              )}
+
               <h4 className="text-sm font-bold text-slate-800">Pratinjau Dokumen Digital Resmi</h4>
               <p className="text-xs text-slate-500 max-w-sm mx-auto">
                 {getOcrStatus(previewDoc.docKey, previewDoc).detail}
               </p>
+
+              {previewDoc.url && (
+                <a
+                  href={previewDoc.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition"
+                >
+                  <span>Buka Dokumen Asli di Tab Baru</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
@@ -726,32 +717,24 @@ const VerifikasiBerkas = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Rata-rata Rapor</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Rata-rata Nilai Rapor</label>
               <input
-                type="text"
+                type="number"
+                step="0.01"
                 value={editModal.nilaiRataRata}
                 onChange={(e) => setEditModal((prev) => ({ ...prev, nilaiRataRata: e.target.value }))}
-                className="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-200/80 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-800"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Jarak Domisili (KM)</label>
-              <input
-                type="text"
-                value={editModal.jarakRumahKm}
-                onChange={(e) => setEditModal((prev) => ({ ...prev, jarakRumahKm: e.target.value }))}
                 className="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-200/80 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-800"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Catatan Verifikasi Manual</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Catatan Verifikator</label>
             <textarea
               rows={2}
               value={editModal.catatanManual}
               onChange={(e) => setEditModal((prev) => ({ ...prev, catatanManual: e.target.value }))}
-              className="w-full p-2.5 text-xs rounded-xl border border-slate-200/80 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-800"
+              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200/80 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-800"
             />
           </div>
 
@@ -765,10 +748,9 @@ const VerifikasiBerkas = () => {
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm"
+              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm"
             >
-              <Save className="w-3.5 h-3.5" />
-              <span>Simpan & Verifikasi Manual</span>
+              Simpan Perubahan
             </button>
           </div>
         </form>
@@ -778,4 +760,3 @@ const VerifikasiBerkas = () => {
 };
 
 export default VerifikasiBerkas;
-

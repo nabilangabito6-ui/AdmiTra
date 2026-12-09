@@ -106,14 +106,19 @@ export const AppProvider = ({ children }) => {
     }
   };
 
-  // ==========================================
+// ==========================================
   // 3. UPDATE VERIFIKASI (ADMIN)
   // ==========================================
-  const updateVerification = async (pesertaId, { statusVerifikasi, catatanAdmin }) => {
+  const updateVerification = async (
+    pesertaId,
+    { statusVerifikasi, catatanAdmin, berkasUpdates, manualFields }
+  ) => {
     try {
       const updateData = {};
-      if (statusVerifikasi) updateData.status_verifikasi = statusVerifikasi;
+      if (statusVerifikasi !== undefined) updateData.status_verifikasi = statusVerifikasi;
       if (catatanAdmin !== undefined) updateData.catatan_admin = catatanAdmin;
+      if (berkasUpdates !== undefined) updateData.berkas = berkasUpdates;
+      if (manualFields !== undefined) Object.assign(updateData, manualFields);
 
       const { data, error } = await supabase
         .from('pendaftar')
@@ -127,7 +132,7 @@ export const AppProvider = ({ children }) => {
         setPesertaList((prev) =>
           prev.map((p) => (p.id === pesertaId ? data[0] : p))
         );
-        showToast('Status verifikasi berhasil diperbarui di Supabase.');
+        showToast('Perubahan verifikasi berhasil disimpan ke Supabase.');
         return data[0];
       }
     } catch (err) {
