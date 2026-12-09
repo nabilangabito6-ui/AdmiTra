@@ -236,7 +236,6 @@ export const AppProvider = ({ children }) => {
   // 6. UPLOAD BERKAS
   // ==========================================
   const uploadBerkasFile = async (pesertaId, docKey, file) => {
-    // Hubungkan ke endpoint Multer / Supabase Storage saat backend siap.
     showToast('Fitur upload berkas belum terhubung ke storage.', 'warning');
   };
 
@@ -245,4 +244,44 @@ export const AppProvider = ({ children }) => {
   };
 
   // ==========================================
-  // PROVIDER
+  // PROVIDER EXPORT
+  // ==========================================
+  return (
+    <AppContext.Provider
+      value={{
+        pesertaList,
+        activePeserta,
+        activePesertaId,
+        setActivePesertaId,
+        userRole,
+        setUserRole,
+        currentUser,
+        isLoading,
+        updatePesertaProfile,
+        updateVerification,
+        updateSeleksiStatus,
+        uploadBerkasFile,
+        loginWithJWT,
+        registerWithJWT,
+        logoutUser,
+        switchUser,
+        resetAllData,
+        refreshPesertaList,
+        showToast,
+        toast,
+        jadwalPPDB,
+        kuotaPenerimaan,
+      }}
+    >
+      {children}
+    </AppContext.Provider>
+  );
+};
+
+export const useApp = () => {
+  const context = useContext(AppContext);
+  if (!context) {
+    throw new Error('useApp must be used within an AppProvider');
+  }
+  return context;
+};
