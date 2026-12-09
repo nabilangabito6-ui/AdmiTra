@@ -8,10 +8,11 @@ import { useApp } from '../context/AppContext';
 import Logo from '../components/common/Logo';
 
 // Jalur yang difokuskan sistem PPDB
+// Jalur yang difokuskan sistem PPDB Swasta, Madrasah & Yayasan
 const JALUR_OPTIONS = [
   {
-    value: 'Zonasi',
-    label: 'Jalur Reguler (Tes Akademik & Wawancara)',
+    value: 'Reguler / Mandiri',
+    label: 'Jalur Reguler / Mandiri (Tes Akademik & Wawancara)',
     info: 'Seleksi umum melalui tes potensi akademik dan wawancara calon siswa serta orang tua.',
   },
   {
@@ -20,14 +21,14 @@ const JALUR_OPTIONS = [
     info: 'Wajib upload Sertifikat/Piagam prestasi akademik atau non-akademik terakreditasi.',
   },
   {
-    value: 'Beasiswa/KIP',
-    label: 'Jalur Beasiswa / KIP & Afirmasi',
+    value: 'Beasiswa / KIP',
+    label: 'Jalur Beasiswa / KIP',
     info: 'Wajib upload Kartu KIP aktif, Surat Keterangan Penerima Beasiswa, atau SKTM.',
   },
   {
-    value: 'Afirmasi',
-    label: 'Jalur Khusus (Tahfidz / Program Unggulan Yayasan)',
-    info: 'Khusus pendaftar program Tahfidz Al-Qur’an atau program unggulan yayasan mandiri.',
+    value: 'Afirmasi Yayasan',
+    label: 'Jalur Afirmasi / Khusus (Tahfidz & Program Yayasan)',
+    info: 'Khusus pendaftar program Tahfidz Al-Qur’an atau program unggulan afirmasi yayasan.',
   },
 ];
 
