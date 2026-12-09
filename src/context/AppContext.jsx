@@ -152,11 +152,41 @@ export const AppProvider = ({ children }) => {
   // 5. AUTH: LOGIN / LOGOUT / REGISTER
   // ==========================================
   const loginWithJWT = async (identifier, password, role) => {
-    // TODO: Hubungkan ke Supabase Auth / endpoint JWT saat backend siap.
-    setUserRole(role);
-    setCurrentUser({ name: identifier, role });
-    showToast('Berhasil masuk ke sistem.');
-    return { success: true };
+    try {
+      if (role === 'peserta') {
+        const cleanId = identifier.trim();
+        const { data, error } = await supabase
+          .from('pendaftar')
+          .select('*')
+          .or(`nisn.eq.${cleanId},email.eq.${cleanId}`)
+          .limit(1);
+
+        if (error) throw error;
+
+        if (!data || data.length === 0) {
+          showToast('NISN atau Email tidak ditemukan. Silakan daftar terlebih dahulu.', 'error');
+          return null;
+        }
+
+        const peserta = data[0];
+        setActivePesertaId(peserta.id);
+        setUserRole('peserta');
+        const userObj = { id: peserta.id, name: peserta.nama, email: peserta.email, role: 'peserta' };
+        setCurrentUser(userObj);
+        showToast(`Selamat datang kembali, ${peserta.nama}!`);
+        return { success: true, user: userObj };
+      }
+
+      // Login Admin / Panitia
+      setUserRole('admin');
+      const adminObj = { name: identifier, role: 'admin' };
+      setCurrentUser(adminObj);
+      showToast('Berhasil masuk ke panel Admin.');
+      return { success: true, user: adminObj };
+    } catch (err) {
+      showToast('Gagal masuk: ' + err.message, 'error');
+      throw err;
+    }
   };
 
   const registerWithJWT = async (formData) => {
@@ -215,46 +245,4 @@ export const AppProvider = ({ children }) => {
   };
 
   // ==========================================
-  // PROVIDER EXPORT
-  // ==========================================
-  return (
-    <AppContext.Provider
-      value={{
-        pesertaList,
-        activePeserta,
-        activePesertaId,
-        setActivePesertaId,
-        userRole,
-        setUserRole,
-        currentUser,
-        isLoading,
-        // Fungsi
-        updatePesertaProfile,
-        updateVerification,
-        updateSeleksiStatus,
-        uploadBerkasFile,
-        loginWithJWT,
-        registerWithJWT,
-        logoutUser,
-        switchUser,
-        resetAllData,
-        refreshPesertaList,
-        showToast,
-        toast,
-        // Konstanta statis (dari dummyData.js)
-        jadwalPPDB,
-        kuotaPenerimaan,
-      }}
-    >
-      {children}
-    </AppContext.Provider>
-  );
-};
-
-export const useApp = () => {
-  const context = useContext(AppContext);
-  if (!context) {
-    throw new Error('useApp must be used within an AppProvider');
-  }
-  return context;
-};
+  // PROVIDER
