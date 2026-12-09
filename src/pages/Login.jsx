@@ -1,15 +1,15 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ShieldCheck, User, Shield, ArrowRight, Lock, Mail, Eye, EyeOff, Sparkles, CheckCircle2 } from 'lucide-react';
+import { User, Shield, ArrowRight, Lock, Mail, Eye, EyeOff } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import Logo from '../components/common/Logo';
 
 const Login = () => {
   const [role, setRole] = useState('peserta'); // 'peserta' | 'admin'
-  const [identifier, setIdentifier] = useState('0071234561'); // default NISN Ahmad
-  const [password, setPassword] = useState('password123');
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const { loginWithJWT, switchUser, showToast, pesertaList } = useApp();
+  const { loginWithJWT, showToast } = useApp();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
 
@@ -26,49 +26,20 @@ const Login = () => {
         }
       }
     } catch (err) {
-      // Error is handled with toast in context
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleQuickDemo = async (demoType, id = 'P001') => {
-    setLoading(true);
-    try {
-      if (demoType === 'admin') {
-        setRole('admin');
-        setIdentifier('admin@admitra-ppdb.id');
-        await loginWithJWT('admin@admitra-ppdb.id', 'password123', 'admin');
-        navigate('/admin/dashboard');
-      } else {
-        setRole('peserta');
-        const target = pesertaList.find(p => p.id === id) || pesertaList[0];
-        setIdentifier(target.nisn);
-        await loginWithJWT(target.nisn, 'password123', 'peserta');
-        navigate('/peserta/dashboard');
-      }
-    } catch (err) {
-      // Fallback to switchUser if backend is not reachable
-      if (demoType === 'admin') {
-        switchUser('admin');
-        navigate('/admin/dashboard');
-      } else {
-        switchUser('peserta', id);
-        navigate('/peserta/dashboard');
-      }
+      // Error ditangani melalui toast di AppContext
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden">
+    <div className="min-h-screen bg-slate-50 flex flex-col justify-center pt-16 pb-12 sm:py-12 sm:px-6 lg:px-8 relative overflow-hidden">
       {/* Background soft ambient */}
       <div className="absolute top-0 right-1/4 w-96 h-96 bg-teal-200/30 rounded-full blur-3xl pointer-events-none -z-10" />
       <div className="absolute bottom-0 left-1/4 w-96 h-96 bg-blue-200/30 rounded-full blur-3xl pointer-events-none -z-10" />
 
       {/* Header Brand */}
-      <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
+      <div className="sm:mx-auto sm:w-full sm:max-w-md text-center px-4">
         <Link to="/" className="inline-flex items-center justify-center group mb-2">
           <Logo size="xl" showTagline={false} />
         </Link>
@@ -87,7 +58,7 @@ const Login = () => {
           <div className="flex bg-slate-100 p-1.5 rounded-2xl mb-6">
             <button
               type="button"
-              onClick={() => { setRole('peserta'); setIdentifier('0071234561'); }}
+              onClick={() => { setRole('peserta'); setIdentifier(''); setPassword(''); }}
               className={`flex-1 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition ${
                 role === 'peserta'
                   ? 'bg-white text-teal-800 shadow-sm'
@@ -99,7 +70,7 @@ const Login = () => {
             </button>
             <button
               type="button"
-              onClick={() => { setRole('admin'); setIdentifier('admin@admitra-ppdb.id'); }}
+              onClick={() => { setRole('admin'); setIdentifier(''); setPassword(''); }}
               className={`flex-1 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition ${
                 role === 'admin'
                   ? 'bg-white text-blue-800 shadow-sm'
@@ -109,51 +80,6 @@ const Login = () => {
               <Shield className="w-4 h-4 text-blue-600" />
               Panitia / Admin
             </button>
-          </div>
-
-          {/* Preset Quick Demo Login (Helpful for evaluator) */}
-          <div className="mb-6 p-3.5 rounded-2xl bg-teal-50/70 border border-teal-200/80">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-teal-900 mb-2">
-              <Sparkles className="w-3.5 h-3.5 text-teal-600" />
-              <span>Akses Cepat Pengujian (Simulasi Prototype):</span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-              <button
-                type="button"
-                onClick={() => handleQuickDemo('peserta', 'P001')}
-                className="text-left p-2 rounded-xl bg-white border border-teal-100 hover:border-teal-400 font-semibold text-slate-700 shadow-2xs transition"
-              >
-                <div className="font-bold text-teal-800">Ahmad Rizki (P001)</div>
-                <div className="text-[11px] text-slate-500">Zonasi • Terverifikasi • Lolos</div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleQuickDemo('peserta', 'P003')}
-                className="text-left p-2 rounded-xl bg-white border border-teal-100 hover:border-teal-400 font-semibold text-slate-700 shadow-2xs transition"
-              >
-                <div className="font-bold text-amber-800">Budi Santoso (P003)</div>
-                <div className="text-[11px] text-slate-500">Afirmasi • Perbaikan Berkas</div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleQuickDemo('peserta', 'P008')}
-                className="text-left p-2 rounded-xl bg-white border border-teal-100 hover:border-teal-400 font-semibold text-slate-700 shadow-2xs transition"
-              >
-                <div className="font-bold text-rose-800">Hana (P008)</div>
-                <div className="text-[11px] text-slate-500">Zonasi • Ditolak / Tidak Lolos</div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleQuickDemo('admin')}
-                className="text-left p-2 rounded-xl bg-blue-900 text-white hover:bg-blue-800 font-semibold shadow-2xs transition"
-              >
-                <div className="font-bold text-blue-200">Admin PPDB</div>
-                <div className="text-[11px] text-blue-300">Verifikasi, Kuota, Seleksi</div>
-              </button>
-            </div>
           </div>
 
           <form onSubmit={handleLogin} className="space-y-4">
@@ -170,7 +96,7 @@ const Login = () => {
                   required
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder={role === 'peserta' ? 'Contoh: 0071234561' : 'admin@admitra-ppdb.id'}
+                  placeholder={role === 'peserta' ? 'Masukkan NISN atau Email terdaftar' : 'admin@admitra-ppdb.id'}
                   className="block w-full pl-10 pr-3 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition text-slate-800"
                 />
               </div>
@@ -181,7 +107,14 @@ const Login = () => {
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
                   Kata Sandi
                 </label>
-                <a href="#forgot" onClick={(e) => { e.preventDefault(); showToast('Fitur reset sandi: Hubungi panitia via WhatsApp'); }} className="text-xs font-medium text-teal-600 hover:text-teal-700">
+                <a
+                  href="#forgot"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    showToast('Fitur reset sandi: Hubungi panitia yayasan/sekolah melalui kontak resmi');
+                  }}
+                  className="text-xs font-medium text-teal-600 hover:text-teal-700"
+                >
                   Lupa sandi?
                 </a>
               </div>
@@ -216,10 +149,11 @@ const Login = () => {
 
             <button
               type="submit"
-              className="w-full mt-4 flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-700 hover:to-blue-700 shadow-md shadow-teal-600/20 hover:shadow-lg transition"
+              disabled={loading}
+              className="w-full mt-4 flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-700 hover:to-blue-700 shadow-md shadow-teal-600/20 hover:shadow-lg transition disabled:opacity-60"
             >
-              <span>Masuk Portal</span>
-              <ArrowRight className="w-4 h-4" />
+              <span>{loading ? 'Memverifikasi...' : 'Masuk Portal'}</span>
+              {!loading && <ArrowRight className="w-4 h-4" />}
             </button>
           </form>
 
@@ -234,7 +168,7 @@ const Login = () => {
               </p>
             ) : (
               <p>
-                Akses panel panitia dilindungi hak verifikasi dinas.
+                Akses panel panitia dilindungi hak otorisasi yayasan &amp; lembaga pendidikan.
               </p>
             )}
           </div>
@@ -251,4 +185,3 @@ const Login = () => {
 };
 
 export default Login;
-
