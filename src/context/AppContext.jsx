@@ -4,14 +4,12 @@ import { jadwalPPDB, kuotaPenerimaan } from '../data/dummyData';
 
 const AppContext = createContext();
 
-// Kredensial Admin Panitia PPDB
 const ADMIN_CREDENTIALS = {
   email: 'admin@admitra-ppdb.id',
   password: 'admin123',
 };
 
 export const AppProvider = ({ children }) => {
-  // State utama
   const [pesertaList, setPesertaList] = useState([]);
   const [userRole, setUserRole] = useState(() => localStorage.getItem('admitra_role') || 'peserta');
   const [activePesertaId, setActivePesertaId] = useState(() => {
@@ -25,13 +23,11 @@ export const AppProvider = ({ children }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [toast, setToast] = useState(null);
 
-  // Fungsi Notifikasi Toast
   const showToast = (message, type = 'success') => {
     setToast({ message, type, id: Date.now() });
     setTimeout(() => setToast(null), 3500);
   };
 
-  // Sync ke local storage
   useEffect(() => {
     localStorage.setItem('admitra_role', userRole);
   }, [userRole]);
@@ -77,9 +73,90 @@ export const AppProvider = ({ children }) => {
     refreshPesertaList();
   }, []);
 
-  // Cari peserta yang sedang aktif
-  const activePeserta =
-    pesertaList.find((p) => p.id === activePesertaId) || null;
+  // ==========================================
+  // 1B. LISTENER SESI GOOGLE OAUTH (SUPABASE AUTH)
+  // ==========================================
+  useEffect(() => {
+    const syncGoogleSession = async (session) => {
+      if (!session?.user) return;
+      const email = session.user.email?.toLowerCase();
+      const fullName =
+        session.user.user_metadata?.full_name ||
+        session.user.user_metadata?.name ||
+        email?.split('@')[0] ||
+        'Peserta PPDB';
+
+      // Jika login dengan email Admin
+      if (email === ADMIN_CREDENTIALS.email) {
+        setUserRole('admin');
+        setCurrentUser({ name: fullName, email, role: 'admin', provider: 'google' });
+        return;
+      }
+
+      // Cek apakah email sudah ada di tabel pendaftar
+      const { data: existing, error } = await supabase
+        .from('pendaftar')
+        .select('*')
+        .eq('email', email)
+        .limit(1);
+
+      if (error) return;
+
+      let pesertaRecord = existing?.[0];
+
+      // Jika belum ada, buatkan profil pendaftar baru otomatis
+      if (!pesertaRecord) {
+        const { data: inserted, error: insertErr } = await supabase
+          .from('pendaftar')
+          .insert([
+            {
+              nama: fullName,
+              email,
+              nisn: '',
+              nik: '',
+              no_hp: '',
+              jalur: 'Reguler / Mandiri',
+              status_verifikasi: 'Menunggu',
+              nilai_rapor: 0,
+            },
+          ])
+          .select();
+
+        if (!insertErr && inserted?.[0]) {
+          pesertaRecord = inserted[0];
+          await refreshPesertaList();
+        }
+      }
+
+      if (pesertaRecord) {
+        setActivePesertaId(pesertaRecord.id);
+        setUserRole('peserta');
+        setCurrentUser({
+          id: pesertaRecord.id,
+          name: pesertaRecord.nama,
+          email: pesertaRecord.email,
+          role: 'peserta',
+          provider: 'google',
+        });
+      }
+    };
+
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session) syncGoogleSession(session);
+    });
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_IN' && session) {
+        syncGoogleSession(session);
+      }
+    });
+
+    return () => {
+      authListener?.subscription?.unsubscribe();
+    };
+  }, []);
+
+  const activePeserta = pesertaList.find((p) => p.id === activePesertaId) || null;
 
   // ==========================================
   // 2. UPDATE PROFIL (PESERTA)
@@ -106,7 +183,7 @@ export const AppProvider = ({ children }) => {
     }
   };
 
-// ==========================================
+  // ==========================================
   // 3. UPDATE VERIFIKASI (ADMIN)
   // ==========================================
   const updateVerification = async (
@@ -147,8 +224,8 @@ export const AppProvider = ({ children }) => {
     try {
       const updateData = {};
       if (statusSeleksi !== undefined) updateData.status_seleksi = statusSeleksi;
-      if (ranking     !== undefined)   updateData.ranking        = ranking;
-      if (skorAkhir   !== undefined)   updateData.skor_akhir     = skorAkhir;
+      if (ranking !== undefined) updateData.ranking = ranking;
+      if (skorAkhir !== undefined) updateData.skor_akhir = skorAkhir;
 
       const { data, error } = await supabase
         .from('pendaftar')
@@ -171,8 +248,23 @@ export const AppProvider = ({ children }) => {
   };
 
   // ==========================================
-  // 5. AUTH: LOGIN / LOGOUT / REGISTER
+  // 5. AUTH: LOGIN / GOOGLE OAUTH / LOGOUT / REGISTER
   // ==========================================
+  const loginWithGoogle = async () => {
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/peserta/dashboard`,
+        },
+      });
+      if (error) throw error;
+    } catch (err) {
+      showToast('Gagal memulai Google Login: ' + err.message, 'error');
+      throw err;
+    }
+  };
+
   const loginWithJWT = async (identifier, password, role) => {
     try {
       const cleanId = identifier.trim();
@@ -193,7 +285,6 @@ export const AppProvider = ({ children }) => {
 
         const peserta = data[0];
 
-        // Validasi kata sandi
         if (peserta.password && peserta.password !== password) {
           showToast('Kata sandi salah. Silakan periksa kembali.', 'error');
           return null;
@@ -207,7 +298,6 @@ export const AppProvider = ({ children }) => {
         return { success: true, user: userObj };
       }
 
-      // Login Admin / Panitia
       if (
         cleanId.toLowerCase() !== ADMIN_CREDENTIALS.email ||
         password !== ADMIN_CREDENTIALS.password
@@ -229,7 +319,6 @@ export const AppProvider = ({ children }) => {
 
   const registerWithJWT = async (formData) => {
     try {
-      // Cek duplikasi NISN atau Email
       const { data: existing } = await supabase
         .from('pendaftar')
         .select('id')
@@ -243,17 +332,19 @@ export const AppProvider = ({ children }) => {
 
       const { data, error } = await supabase
         .from('pendaftar')
-        .insert([{
-          nisn:              formData.nisn.trim(),
-          nik:               formData.nik.trim(),
-          nama:              formData.nama.trim(),
-          email:             formData.email.trim(),
-          no_hp:             formData.noHp.trim(),
-          jalur:             formData.jalur || 'Prestasi',
-          password:          formData.password,
-          status_verifikasi: 'Menunggu',
-          nilai_rapor:       0,
-        }])
+        .insert([
+          {
+            nisn: formData.nisn.trim(),
+            nik: formData.nik.trim(),
+            nama: formData.nama.trim(),
+            email: formData.email.trim(),
+            no_hp: formData.noHp.trim(),
+            jalur: formData.jalur || 'Prestasi',
+            password: formData.password,
+            status_verifikasi: 'Menunggu',
+            nilai_rapor: 0,
+          },
+        ])
         .select();
 
       if (error) throw error;
@@ -275,7 +366,8 @@ export const AppProvider = ({ children }) => {
     }
   };
 
-  const logoutUser = () => {
+  const logoutUser = async () => {
+    await supabase.auth.signOut();
     setCurrentUser(null);
     setUserRole('peserta');
     setActivePesertaId(null);
@@ -290,19 +382,68 @@ export const AppProvider = ({ children }) => {
   };
 
   // ==========================================
-  // 6. UPLOAD BERKAS
+  // 6. UPLOAD BERKAS KE SUPABASE STORAGE
   // ==========================================
   const uploadBerkasFile = async (pesertaId, docKey, file) => {
-    showToast('Fitur upload berkas belum terhubung ke storage.', 'warning');
+    try {
+      const targetId = pesertaId || activePesertaId;
+      if (!targetId) throw new Error('Sesi peserta tidak ditemukan.');
+
+      if (file.size > 5 * 1024 * 1024) {
+        throw new Error('Ukuran file maksimal 5MB.');
+      }
+
+      const ext = file.name.split('.').pop();
+      const filePath = `${targetId}/${docKey}_${Date.now()}.${ext}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from('berkas-ppdb')
+        .upload(filePath, file, { upsert: true });
+
+      if (uploadError) throw uploadError;
+
+      const { data: urlData } = supabase.storage
+        .from('berkas-ppdb')
+        .getPublicUrl(filePath);
+
+      const targetPeserta = pesertaList.find((p) => p.id === targetId);
+      const updatedBerkas = {
+        ...(targetPeserta?.berkas || {}),
+        [docKey]: {
+          nama: file.name,
+          url: urlData.publicUrl,
+          path: filePath,
+          tanggal: new Date().toISOString().split('T')[0],
+          status: 'Menunggu',
+          catatan: null,
+        },
+      };
+
+      const { data, error: dbError } = await supabase
+        .from('pendaftar')
+        .update({ berkas: updatedBerkas })
+        .eq('id', targetId)
+        .select();
+
+      if (dbError) throw dbError;
+
+      if (data && data.length > 0) {
+        setPesertaList((prev) =>
+          prev.map((p) => (p.id === targetId ? data[0] : p))
+        );
+      }
+
+      showToast('Berkas berhasil diunggah ke Supabase Storage!');
+    } catch (err) {
+      showToast('Gagal upload berkas: ' + err.message, 'error');
+      throw err;
+    }
   };
 
   const resetAllData = async () => {
     showToast('Data tidak bisa di-reset dari sini karena terhubung ke Database.', 'warning');
   };
 
-  // ==========================================
-  // PROVIDER EXPORT
-  // ==========================================
   return (
     <AppContext.Provider
       value={{
@@ -318,6 +459,7 @@ export const AppProvider = ({ children }) => {
         updateVerification,
         updateSeleksiStatus,
         uploadBerkasFile,
+        loginWithGoogle,
         loginWithJWT,
         registerWithJWT,
         logoutUser,

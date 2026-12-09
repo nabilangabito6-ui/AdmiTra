@@ -7,10 +7,7 @@ import {
   Download, 
   Printer, 
   Calendar, 
-  Building2, 
-  FileCheck2, 
-  AlertCircle,
-  HelpCircle,
+  FileCheck2,
   ShieldCheck
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -21,71 +18,93 @@ const HasilSeleksi = () => {
   const { activePeserta, pesertaList, showToast } = useApp();
   const [svmData, setSvmData] = React.useState(null);
 
+  // Normalisasi field agar kompatibel dengan schema Supabase (snake_case) maupun state lokal
+  const statusSeleksi = activePeserta?.status_seleksi || activePeserta?.statusSeleksi || 'Dalam Proses';
+  const statusVerifikasi = activePeserta?.status_verifikasi || activePeserta?.statusVerifikasi || 'Menunggu';
+  const skorAkhir = activePeserta?.skor_akhir ?? activePeserta?.skorAkhir ?? null;
+  const pilihanJurusan = activePeserta?.pilihan_jurusan_1 || activePeserta?.pilihanJurusan1 || 'Reguler / Umum';
+  const asalSekolah = activePeserta?.asal_sekolah || activePeserta?.sekolah?.namaSekolah || '-';
+
   React.useEffect(() => {
     if (activePeserta) {
       api.science.predictKelulusan({
-        skorSeleksi: activePeserta.skorAkhir,
-        statusVerifikasi: activePeserta.statusVerifikasi,
+        skorSeleksi: skorAkhir,
+        statusVerifikasi,
         jalur: activePeserta.jalur,
         pesertaId: activePeserta.id
       }).then(res => {
-        if (res.success) setSvmData(res.result);
+        if (res?.success) setSvmData(res.result);
       }).catch(err => console.warn(err));
     }
-  }, [activePeserta]);
+  }, [activePeserta, skorAkhir, statusVerifikasi]);
 
-  const isLolos = activePeserta?.statusSeleksi === 'Lolos';
-  const isGagal = activePeserta?.statusSeleksi === 'Tidak Lolos';
-  const isProses = activePeserta?.statusSeleksi === 'Dalam Proses';
+  const isLolos = statusSeleksi === 'Lolos';
+  const isGagal = statusSeleksi === 'Tidak Lolos';
+  const isProses = !isLolos && !isGagal;
 
-  // Filter ranking competitors in the same path
+  // Filter ranking peserta di jalur yang sama
   const competitors = pesertaList
     .filter(p => p.jalur === activePeserta?.jalur)
-    .sort((a, b) => (b.skorAkhir || 0) - (a.skorAkhir || 0));
+    .sort((a, b) => ((b.skor_akhir ?? b.skorAkhir ?? 0) - (a.skor_akhir ?? a.skorAkhir ?? 0)));
 
-  const handleDownloadSurat = () => {
-    showToast(`Mengunduh Surat Keputusan Penerimaan: SK_${activePeserta?.id}_${activePeserta?.nama?.replace(/\s+/g, '_')}.pdf`);
-  };
-
-  const handlePrint = () => {
-    window.print();
+  const handlePrintPDF = () => {
+    showToast('Menyiapkan dokumen Kartu Bukti Pendaftaran (pilih "Save as PDF" untuk mengunduh PDF)...');
+    setTimeout(() => {
+      window.print();
+    }, 300);
   };
 
   return (
     <div className="space-y-6">
+      {/* Style khusus agar saat Print/PDF hanya mencetak Kartu Bukti resmi */}
+      <style>{`
+        @media print {
+          body * {
+            visibility: hidden;
+          }
+          #kartu-bukti-cetak, #kartu-bukti-cetak * {
+            visibility: visible;
+          }
+          #kartu-bukti-cetak {
+            position: fixed;
+            left: 0;
+            top: 0;
+            width: 100%;
+            border: 2px solid #0f172a !important;
+            box-shadow: none !important;
+            padding: 24px !important;
+            background: #ffffff !important;
+          }
+          .no-print {
+            display: none !important;
+          }
+        }
+      `}</style>
+
       {/* Top Banner Result */}
       {isLolos && (
-        <div className="rounded-3xl bg-gradient-to-r from-emerald-600 via-teal-700 to-blue-700 text-white p-6 sm:p-8 shadow-lg relative overflow-hidden">
+        <div className="no-print rounded-3xl bg-gradient-to-r from-emerald-600 via-teal-700 to-blue-700 text-white p-6 sm:p-8 shadow-lg relative overflow-hidden">
           <div className="absolute right-0 top-0 w-80 h-80 bg-white/10 rounded-full blur-2xl pointer-events-none" />
-
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-2">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-xs font-bold uppercase tracking-wider text-emerald-100">
                 <Award className="w-3.5 h-3.5" />
-                Pengumuman Resmi PPDB TP 2025/2026
+                Pengumuman Resmi PPDB TP 2026/2027
               </span>
               <h2 className="text-2xl sm:text-4xl font-black tracking-tight">
                 SELAMAT! ANDA DINYATAKAN LOLOS SELEKSI
               </h2>
               <p className="text-emerald-100 text-xs sm:text-sm max-w-2xl leading-relaxed">
-                Calon Siswa: <span className="font-bold text-white">{activePeserta?.nama}</span> dinyatakan DITERIMA pada pilihan peminatan <span className="font-bold text-white">{activePeserta?.pilihanJurusan1}</span> melalui <span className="font-bold text-white">Jalur {activePeserta?.jalur}</span>.
+                Calon Siswa: <span className="font-bold text-white">{activePeserta?.nama}</span> dinyatakan DITERIMA pada pilihan peminatan <span className="font-bold text-white">{pilihanJurusan}</span> melalui <span className="font-bold text-white">Jalur {activePeserta?.jalur}</span>.
               </p>
             </div>
-
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
               <button
-                onClick={handleDownloadSurat}
+                onClick={handlePrintPDF}
                 className="px-5 py-2.5 rounded-xl bg-white text-emerald-800 font-bold text-xs sm:text-sm shadow-md hover:bg-emerald-50 transition flex items-center justify-center gap-2"
               >
                 <Download className="w-4 h-4" />
-                <span>Unduh Surat Keputusan (PDF)</span>
-              </button>
-              <button
-                onClick={handlePrint}
-                className="px-4 py-2.5 rounded-xl bg-white/20 hover:bg-white/30 text-white font-bold text-xs sm:text-sm transition flex items-center justify-center gap-2"
-              >
-                <Printer className="w-4 h-4" />
-                <span>Cetak</span>
+                <span>Unduh PDF / Cetak Kartu</span>
               </button>
             </div>
           </div>
@@ -93,41 +112,71 @@ const HasilSeleksi = () => {
       )}
 
       {isGagal && (
-        <div className="rounded-3xl bg-gradient-to-r from-rose-600 via-rose-700 to-red-800 text-white p-6 sm:p-8 shadow-lg">
-          <div className="space-y-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-xs font-bold uppercase tracking-wider text-rose-100">
-              <XCircle className="w-3.5 h-3.5" />
-              Pengumuman Kelulusan
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
-              MOHON MAAF, ANDA BELUM LOLOS SELEKSI
-            </h2>
-            <p className="text-rose-100 text-xs sm:text-sm max-w-2xl leading-relaxed">
-              Berdasarkan hasil pemeringkatan seleksi akhir kuota penerimaan jalur {activePeserta?.jalur}, nilai atau berkas Anda belum memenuhi batas passing grade kuota penerimaan.
-            </p>
+        <div className="no-print rounded-3xl bg-gradient-to-r from-rose-600 via-rose-700 to-red-800 text-white p-6 sm:p-8 shadow-lg">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="space-y-2">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-xs font-bold uppercase tracking-wider text-rose-100">
+                <XCircle className="w-3.5 h-3.5" />
+                Pengumuman Kelulusan
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
+                MOHON MAAF, ANDA BELUM LOLOS SELEKSI
+              </h2>
+              <p className="text-rose-100 text-xs sm:text-sm max-w-2xl leading-relaxed">
+                Berdasarkan hasil pemeringkatan seleksi akhir kuota penerimaan jalur {activePeserta?.jalur}, nilai atau berkas Anda belum memenuhi batas passing grade kuota penerimaan.
+              </p>
+            </div>
+            <button
+              onClick={handlePrintPDF}
+              className="px-5 py-2.5 rounded-xl bg-white text-rose-800 font-bold text-xs sm:text-sm shadow-md hover:bg-rose-50 transition flex items-center justify-center gap-2 shrink-0"
+            >
+              <Printer className="w-4 h-4" />
+              <span>Cetak Bukti Pendaftaran</span>
+            </button>
           </div>
         </div>
       )}
 
       {isProses && (
-        <div className="rounded-3xl bg-gradient-to-r from-blue-600 via-teal-700 to-slate-800 text-white p-6 sm:p-8 shadow-lg">
-          <div className="space-y-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-xs font-bold uppercase tracking-wider text-blue-100">
-              <Clock className="w-3.5 h-3.5" />
-              Hasil Seleksi Dalam Proses
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
-              PROSES PERANKINGAN SELEKSI SEDANG BERJALAN
-            </h2>
-            <p className="text-blue-100 text-xs sm:text-sm max-w-2xl leading-relaxed">
-              Panitia PPDB sedang melakukan sinkronisasi skor dan kuota seluruh calon siswa. Hasil resmi akan diumumkan sesuai jadwal pada 30 Januari 2025.
-            </p>
+        <div className="no-print rounded-3xl bg-gradient-to-r from-blue-600 via-teal-700 to-slate-800 text-white p-6 sm:p-8 shadow-lg">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="space-y-2">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-xs font-bold uppercase tracking-wider text-blue-100">
+                <Clock className="w-3.5 h-3.5" />
+                Kartu Bukti Pendaftaran & Status Seleksi
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
+                KARTU BUKTI PENDAFTARAN PESERTA
+              </h2>
+              <p className="text-blue-100 text-xs sm:text-sm max-w-2xl leading-relaxed">
+                Simpan atau cetak kartu bukti pendaftaran resmi di bawah ini sebagai arsip administrasi dan syarat verifikasi daftar ulang.
+              </p>
+            </div>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
+              <button
+                onClick={handlePrintPDF}
+                className="px-5 py-3 rounded-xl bg-white text-teal-800 font-bold text-xs sm:text-sm shadow-md hover:bg-teal-50 transition flex items-center justify-center gap-2"
+              >
+                <Download className="w-4 h-4" />
+                <span>Simpan PDF</span>
+              </button>
+              <button
+                onClick={handlePrintPDF}
+                className="px-4 py-3 rounded-xl bg-white/20 hover:bg-white/30 text-white font-bold text-xs sm:text-sm transition flex items-center justify-center gap-2"
+              >
+                <Printer className="w-4 h-4" />
+                <span>Cetak Kartu</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
 
-      {/* Official Decision Certificate Card */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-sm print:shadow-none print:border-none">
+      {/* Official Registration & Decision Certificate Card */}
+      <div
+        id="kartu-bukti-cetak"
+        className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-sm"
+      >
         <div className="border-b-2 border-slate-800 pb-5 mb-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
           <div className="flex items-center gap-3">
             <img 
@@ -136,96 +185,129 @@ const HasilSeleksi = () => {
               className="w-12 h-12 object-contain drop-shadow-sm" 
             />
             <div>
-              <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
-                SURAT KETERANGAN HASIL SELEKSI PPDB
+              <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight uppercase">
+                Kartu Bukti Pendaftaran &amp; Hasil Seleksi PPDB
               </h3>
               <p className="text-xs text-slate-500 font-medium">
-                Penerimaan Peserta Didik Baru Tahun Ajaran 2025/2026
+                Sistem Penerimaan Peserta Didik Baru Terpadu — AdmiTra
               </p>
             </div>
           </div>
-          <div className="text-right">
-            <p className="text-xs text-slate-400 font-mono">No. Dokumen: ADM/SK-PPDB/2025/081</p>
-            <p className="text-xs text-slate-500">Tanggal Terbit: 30 Januari 2025</p>
+          <div className="text-center sm:text-right">
+            <p className="text-xs text-slate-700 font-mono font-bold">
+              No. Reg: ADM-PPDB-{String(activePeserta?.id || '001').padStart(4, '0')}
+            </p>
+            <p className="text-xs text-slate-500">
+              Dicetak: {new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' })}
+            </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8 text-xs sm:text-sm">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6 text-xs sm:text-sm">
           <div className="space-y-3 bg-slate-50 p-5 rounded-2xl border border-slate-100">
-            <h4 className="font-bold text-slate-800 uppercase text-xs tracking-wider text-teal-700">
+            <h4 className="font-bold uppercase text-xs tracking-wider text-teal-700 flex items-center gap-1.5">
+              <FileCheck2 className="w-4 h-4" />
               Identitas Peserta Didik
             </h4>
             <div className="flex justify-between py-1 border-b border-slate-200/60">
               <span className="text-slate-500">Nomor Registrasi:</span>
-              <span className="font-bold font-mono text-slate-800">{activePeserta?.id}</span>
+              <span className="font-bold font-mono text-slate-800">
+                ADM-{String(activePeserta?.id || '001').padStart(4, '0')}
+              </span>
             </div>
             <div className="flex justify-between py-1 border-b border-slate-200/60">
               <span className="text-slate-500">Nama Lengkap:</span>
-              <span className="font-bold text-slate-800">{activePeserta?.nama}</span>
+              <span className="font-bold text-slate-800">{activePeserta?.nama || '-'}</span>
             </div>
             <div className="flex justify-between py-1 border-b border-slate-200/60">
               <span className="text-slate-500">NISN:</span>
-              <span className="font-mono text-slate-800">{activePeserta?.nisn}</span>
+              <span className="font-mono text-slate-800">{activePeserta?.nisn || '-'}</span>
+            </div>
+            <div className="flex justify-between py-1 border-b border-slate-200/60">
+              <span className="text-slate-500">Email Terdaftar:</span>
+              <span className="text-slate-800">{activePeserta?.email || '-'}</span>
             </div>
             <div className="flex justify-between py-1 border-b border-slate-200/60">
               <span className="text-slate-500">Asal Sekolah:</span>
-              <span className="font-semibold text-slate-800">{activePeserta?.sekolah?.namaSekolah}</span>
+              <span className="font-semibold text-slate-800">{asalSekolah}</span>
             </div>
           </div>
 
           <div className="space-y-3 bg-slate-50 p-5 rounded-2xl border border-slate-100">
-            <h4 className="font-bold text-slate-800 uppercase text-xs tracking-wider text-teal-700">
-              Keputusan Seleksi
+            <h4 className="font-bold uppercase text-xs tracking-wider text-teal-700 flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4" />
+              Status Administrasi &amp; Seleksi
             </h4>
             <div className="flex justify-between py-1 border-b border-slate-200/60">
               <span className="text-slate-500">Jalur Pendaftaran:</span>
-              <span className="font-bold text-teal-800">{activePeserta?.jalur}</span>
+              <span className="font-bold text-teal-800">{activePeserta?.jalur || 'Reguler'}</span>
+            </div>
+            <div className="flex justify-between py-1 border-b border-slate-200/60">
+              <span className="text-slate-500">Status Verifikasi Berkas:</span>
+              <Badge status={statusVerifikasi} size="sm" />
             </div>
             <div className="flex justify-between py-1 border-b border-slate-200/60">
               <span className="text-slate-500">Peringkat / Ranking:</span>
-              <span className="font-bold font-mono text-slate-800">Peringkat #{activePeserta?.ranking || '-'}</span>
+              <span className="font-bold font-mono text-slate-800">
+                {activePeserta?.ranking ? `Peringkat #${activePeserta.ranking}` : 'Menunggu Pemeringkatan'}
+              </span>
             </div>
             <div className="flex justify-between py-1 border-b border-slate-200/60">
               <span className="text-slate-500">Skor Akhir Seleksi:</span>
-              <span className="font-bold font-mono text-slate-800">{activePeserta?.skorAkhir || '-'}</span>
+              <span className="font-bold font-mono text-slate-800">{skorAkhir ?? '-'}</span>
             </div>
             <div className="flex justify-between py-1 border-b border-slate-200/60">
-              <span className="text-slate-500">Status Akhir:</span>
-              <Badge status={activePeserta?.statusSeleksi} size="sm" />
+              <span className="text-slate-500">Status Seleksi:</span>
+              <Badge status={statusSeleksi} size="sm" />
             </div>
             {svmData && (
-              <div className="mt-2 p-2.5 rounded-xl bg-blue-50 border border-blue-200 text-[11px] text-blue-900 flex items-center justify-between">
-                <span>Model AI SVM: <b>{svmData.category}</b></span>
+              <div className="no-print mt-2 p-2.5 rounded-xl bg-blue-50 border border-blue-200 text-[11px] text-blue-900 flex items-center justify-between">
+                <span>Model AI Prediksi: <b>{svmData.category}</b></span>
                 <span className="font-mono font-bold text-blue-700 bg-white px-2 py-0.5 rounded border border-blue-200">
-                  {svmData.probabilitasLolos}% Peluang Lolos
+                  {svmData.probabilitasLolos}% Peluang
                 </span>
               </div>
             )}
           </div>
         </div>
 
+        {/* Footer Validasi & Tanda Tangan Panitia pada Kartu Cetak */}
+        <div className="mt-6 pt-5 border-t border-slate-200 flex flex-col sm:flex-row items-start sm:items-end justify-between gap-6 text-xs text-slate-600">
+          <div className="max-w-md space-y-1">
+            <p className="font-bold text-slate-800">Catatan Penting:</p>
+            <p className="leading-relaxed text-slate-500">
+              Kartu bukti ini dicetak secara otomatis melalui sistem AdmiTra dan sah sebagai bukti keikutsertaan PPDB. Tunjukkan kartu ini beserta berkas asli saat verifikasi luring / daftar ulang.
+            </p>
+          </div>
+          <div className="text-center sm:text-right min-w-[180px]">
+            <p className="text-slate-500 mb-12">Mengetahui, Panitia PPDB</p>
+            <p className="font-bold text-slate-800 underline">Ketua Panitia Penerimaan</p>
+            <p className="text-[11px] text-slate-400 font-mono">Terverifikasi Digital • AdmiTra</p>
+          </div>
+        </div>
+
         {/* Instructions for Daftar Ulang */}
         {isLolos && (
-          <div className="p-6 rounded-2xl bg-teal-50 border border-teal-200 text-teal-900 space-y-4">
+          <div className="mt-6 p-6 rounded-2xl bg-teal-50 border border-teal-200 text-teal-900 space-y-4">
             <div className="flex items-center gap-2">
               <Calendar className="w-5 h-5 text-teal-700" />
-              <h4 className="font-bold text-sm sm:text-base">Ketentuan & Jadwal Daftar Ulang Siswa Baru</h4>
+              <h4 className="font-bold text-sm sm:text-base">Ketentuan &amp; Jadwal Daftar Ulang Siswa Baru</h4>
             </div>
             <p className="text-xs sm:text-sm text-teal-800 leading-relaxed">
-              Bagi peserta yang dinyatakan <b>LOLOS</b>, wajib melakukan daftar ulang secara langsung di sekolah penyelenggara pada tanggal <b>01 s.d. 05 Februari 2025</b> pukul 08:00 - 14:00 WIB dengan membawa berkas:
+              Bagi peserta yang dinyatakan <b>LOLOS</b>, wajib melakukan daftar ulang secara langsung di sekolah penyelenggara dengan membawa berkas berikut:
             </p>
             <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-teal-800 font-medium">
               <li className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-teal-600 shrink-0" />
-                <span>Cetak Tanda Bukti Lolos PPDB (surat ini)</span>
+                <span>Cetak Kartu Bukti Pendaftaran &amp; Lolos PPDB (dokumen ini)</span>
               </li>
               <li className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-teal-600 shrink-0" />
-                <span>Ijazah / SKL SMP asli & fotokopi legalisir</span>
+                <span>Ijazah / SKL asli &amp; fotokopi legalisir</span>
               </li>
               <li className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-teal-600 shrink-0" />
-                <span>Kartu Keluarga (KK) & Akta Kelahiran asli</span>
+                <span>Kartu Keluarga (KK) &amp; Akta Kelahiran asli</span>
               </li>
               <li className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-teal-600 shrink-0" />
@@ -237,7 +319,7 @@ const HasilSeleksi = () => {
       </div>
 
       {/* Transparency Table Ranking */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-sm">
+      <div className="no-print bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-sm">
         <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-5">
           <div>
             <h3 className="text-base font-bold text-slate-800">
@@ -267,6 +349,9 @@ const HasilSeleksi = () => {
             <tbody className="divide-y divide-slate-100">
               {competitors.map((p, idx) => {
                 const isCurrent = p.id === activePeserta?.id;
+                const pSekolah = p.asal_sekolah || p.sekolah?.namaSekolah || '-';
+                const pSkor = p.skor_akhir ?? p.skorAkhir ?? '-';
+                const pStatus = p.status_seleksi || p.statusSeleksi || 'Dalam Proses';
                 return (
                   <tr 
                     key={p.id} 
@@ -279,12 +364,14 @@ const HasilSeleksi = () => {
                     <td className="py-3.5 px-4 font-mono">
                       #{idx + 1} {isCurrent && '(Anda)'}
                     </td>
-                    <td className="py-3.5 px-4 font-mono text-slate-600">{p.id}</td>
+                    <td className="py-3.5 px-4 font-mono text-slate-600">
+                      ADM-{String(p.id).padStart(4, '0')}
+                    </td>
                     <td className="py-3.5 px-4">{p.nama}</td>
-                    <td className="py-3.5 px-4 text-slate-600">{p.sekolah?.namaSekolah}</td>
-                    <td className="py-3.5 px-4 font-mono font-bold text-teal-700">{p.skorAkhir || '-'}</td>
+                    <td className="py-3.5 px-4 text-slate-600">{pSekolah}</td>
+                    <td className="py-3.5 px-4 font-mono font-bold text-teal-700">{pSkor}</td>
                     <td className="py-3.5 px-4">
-                      <Badge status={p.statusSeleksi} size="sm" />
+                      <Badge status={pStatus} size="sm" />
                     </td>
                   </tr>
                 );
@@ -298,4 +385,3 @@ const HasilSeleksi = () => {
 };
 
 export default HasilSeleksi;
-
