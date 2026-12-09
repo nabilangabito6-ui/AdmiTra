@@ -2,6 +2,7 @@ import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useApp } from './context/AppContext';
 import Toast from './components/common/Toast';
+import InstallPWABanner from './components/common/InstallPWABanner';
 
 // Public Pages
 import Landing from './pages/Landing';
@@ -65,6 +66,9 @@ function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
 
+      {/* Banner Instalasi PWA di HP */}
+      <InstallPWABanner />
+
       {/* Global Toast */}
       <Toast toast={toast} />
     </>
@@ -72,4 +76,3 @@ function App() {
 }
 
 export default App;
-
