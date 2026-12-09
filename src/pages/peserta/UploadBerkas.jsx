@@ -6,7 +6,6 @@ import {
   CheckCircle2, 
   AlertTriangle, 
   Eye, 
-  Trash2, 
   Upload, 
   ArrowRight, 
   ArrowLeft, 
@@ -18,7 +17,6 @@ import {
   Lock
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { SERVER_STATIC_URL } from '../../services/api';
 import RegistrationStepper from '../../components/common/RegistrationStepper';
 import Badge from '../../components/common/Badge';
 import Modal from '../../components/common/Modal';
@@ -139,7 +137,7 @@ const checkImageQuality = (file) => {
 };
 
 const UploadBerkas = () => {
-  const { activePeserta, uploadBerkasFile, updatePesertaProfile, showToast } = useApp();
+  const { activePeserta, uploadBerkasFile, showToast } = useApp();
   const navigate = useNavigate();
 
   const [previewModal, setPreviewModal] = useState({ isOpen: false, title: '', file: null });
@@ -181,7 +179,6 @@ const UploadBerkas = () => {
       formats: 'JPG, PNG (Maks. 5MB)',
       required: true,
     },
-    // Jalur Prestasi — wajib sertifikat
     {
       key: 'sertifikatPrestasi',
       title: 'Sertifikat / Piagam Prestasi',
@@ -190,23 +187,21 @@ const UploadBerkas = () => {
       required: jalur === 'Prestasi',
       hidden: jalur !== 'Prestasi' && jalur !== '',
     },
-    // Jalur Beasiswa/KIP — wajib kartu KIP
     {
       key: 'kartuKip',
       title: 'Kartu KIP / Surat Keterangan Beasiswa',
       desc: 'Kartu Indonesia Pintar (KIP) aktif atau Surat Keterangan Penerima Beasiswa dari instansi berwenang.',
       formats: 'PDF, JPG, PNG (Maks. 5MB)',
-      required: jalur === 'Beasiswa/KIP',
-      hidden: jalur !== 'Beasiswa/KIP' && jalur !== '',
+      required: jalur === 'Beasiswa / KIP' || jalur === 'Beasiswa/KIP',
+      hidden: jalur !== 'Beasiswa / KIP' && jalur !== 'Beasiswa/KIP' && jalur !== '',
     },
-    // Jalur Afirmasi — wajib SKTM
     {
       key: 'sktm',
-      title: 'SKTM (Surat Keterangan Tidak Mampu)',
-      desc: 'SKTM yang diterbitkan oleh Kelurahan/Desa dan disahkan oleh Dinas Sosial setempat.',
+      title: 'SKTM / Dokumen Afirmasi Yayasan',
+      desc: 'SKTM yang diterbitkan Kelurahan/Desa atau sertifikat program afirmasi yayasan.',
       formats: 'PDF, JPG, PNG (Maks. 5MB)',
-      required: jalur === 'Afirmasi',
-      hidden: jalur !== 'Afirmasi' && jalur !== '',
+      required: jalur === 'Afirmasi Yayasan' || jalur === 'Afirmasi',
+      hidden: jalur !== 'Afirmasi Yayasan' && jalur !== 'Afirmasi' && jalur !== '',
     },
   ].filter((spec) => !spec.hidden);
 
@@ -253,7 +248,7 @@ const UploadBerkas = () => {
     try {
       await uploadBerkasFile(activePeserta?.id, docKey, file);
     } catch (err) {
-      // toast shown in context
+      // Toast sudah ditampilkan di AppContext
     } finally {
       setUploadingKey(null);
     }
@@ -268,7 +263,7 @@ const UploadBerkas = () => {
   };
 
   const handleFinalSubmit = () => {
-    showToast('Seluruh dokumen telah tersimpan di server. Mengalihkan ke Status Verifikasi...');
+    showToast('Seluruh dokumen telah tersimpan di cloud. Mengalihkan ke Status Verifikasi...');
     navigate('/peserta/status');
   };
 
@@ -276,7 +271,7 @@ const UploadBerkas = () => {
     <div className="space-y-6">
       <RegistrationStepper currentStep={4} />
 
-      {/* Hidden File Input for Multer Upload */}
+      {/* Hidden File Input */}
       <input
         type="file"
         ref={fileInputRef}
@@ -290,7 +285,7 @@ const UploadBerkas = () => {
           <div>
             <h3 className="text-base sm:text-lg font-bold text-slate-800">Unggah Berkas Persyaratan Digital</h3>
             <p className="text-xs text-slate-500">
-              Format dokumen harus terbaca jelas, tidak terpotong, dan tersimpan aman di server Multer.
+              Format dokumen harus terbaca jelas, tidak terpotong, dan tersimpan aman di Supabase Cloud Storage.
             </p>
           </div>
           <span className="text-xs font-semibold px-3 py-1 rounded-full bg-teal-50 text-teal-700 border border-teal-200 self-start sm:self-auto">
@@ -302,7 +297,7 @@ const UploadBerkas = () => {
         <div className="p-4 rounded-2xl bg-teal-50/60 border border-teal-200 text-xs text-teal-900 flex items-start gap-3">
           <HelpCircle className="w-5 h-5 text-teal-600 shrink-0 mt-0.5" />
           <p className="leading-relaxed">
-            <b>Backend File Upload (Multer):</b> Anda dapat memilih berkas fisik dari komputer Anda (PDF/JPG/PNG max 5MB). File akan langsung dikirim dan disimpan di folder <code>server/uploads/</code> backend.
+            <b>Penyimpanan Cloud (Supabase Storage):</b> Pilih berkas fisik dari perangkat Anda (PDF, JPG, atau PNG maksimal 5MB). Sistem otomatis memeriksa ketajaman gambar sebelum mengunggahnya ke cloud.
           </p>
         </div>
 
@@ -310,7 +305,7 @@ const UploadBerkas = () => {
         <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-xs text-emerald-900 flex items-start gap-2.5">
           <Lock className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
           <p className="leading-relaxed">
-            <b>Perlindungan Enkripsi Privasi:</b> Dokumen kependudukan seperti <b>Kartu Keluarga (KK)</b> dan <b>Akta Kelahiran</b> dilindungi enkripsi privasi agar data pribadi pendaftar tetap aman.
+            <b>Perlindungan Privasi Data:</b> Dokumen kependudukan seperti <b>Kartu Keluarga (KK)</b> dan <b>Akta Kelahiran</b> hanya dapat diakses oleh pemilik akun dan panitia verifikator resmi.
           </p>
         </div>
 
@@ -402,7 +397,7 @@ const UploadBerkas = () => {
                     {isUploading ? (
                       <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-50 border border-teal-200 text-teal-800 text-xs font-semibold">
                         <Loader2 className="w-4 h-4 animate-spin text-teal-600" />
-                        <span>Mengunggah ke Server...</span>
+                        <span>Mengunggah ke Cloud...</span>
                       </div>
                     ) : isUploaded ? (
                       <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
@@ -481,24 +476,33 @@ const UploadBerkas = () => {
               </div>
               <div>
                 <p className="text-xs font-bold text-slate-800">{previewModal.file?.nama}</p>
-                <p className="text-[11px] text-slate-500">Diunggah: {previewModal.file?.tanggal || '2025-01-10'}</p>
+                <p className="text-[11px] text-slate-500">Diunggah: {previewModal.file?.tanggal || '-'}</p>
               </div>
             </div>
             <Badge status={previewModal.file?.status || 'Menunggu'} />
           </div>
 
-          {/* Visual simulation / real URL link of doc preview */}
-          <div className="border-2 border-dashed border-slate-200 rounded-2xl p-8 bg-slate-50 text-center space-y-3">
-            <div className="w-16 h-16 mx-auto rounded-full bg-teal-50 border border-teal-200 flex items-center justify-center text-teal-700">
-              <FileCheck className="w-8 h-8" />
-            </div>
-            <h4 className="text-sm font-bold text-slate-800">Dokumen Berhasil Disimpan di Server Backend</h4>
+          {/* Preview gambar langsung atau tautan PDF dari Supabase Storage */}
+          <div className="border-2 border-dashed border-slate-200 rounded-2xl p-6 bg-slate-50 text-center space-y-3">
+            {previewModal.file?.url && /\.(jpe?g|png|webp)$/i.test(previewModal.file.nama || '') ? (
+              <img
+                src={previewModal.file.url}
+                alt={previewModal.file.nama}
+                className="max-h-72 mx-auto rounded-xl border border-slate-200 shadow-sm object-contain"
+              />
+            ) : (
+              <div className="w-16 h-16 mx-auto rounded-full bg-teal-50 border border-teal-200 flex items-center justify-center text-teal-700">
+                <FileCheck className="w-8 h-8" />
+              </div>
+            )}
+
+            <h4 className="text-sm font-bold text-slate-800">Dokumen Tersimpan di Cloud Storage</h4>
             <p className="text-xs text-slate-500 max-w-md mx-auto">
-              File tersimpan di direktori server multer: <code className="bg-slate-200 px-1 py-0.5 rounded text-[11px]">{previewModal.file?.url || '/uploads/'}</code>
+              Berkas siap diverifikasi oleh panitia PPDB.
             </p>
             {previewModal.file?.url && (
               <a
-                href={`${SERVER_STATIC_URL}${previewModal.file.url}`}
+                href={previewModal.file.url}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-sm transition"

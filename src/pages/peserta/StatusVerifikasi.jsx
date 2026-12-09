@@ -2,11 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { 
   CheckCircle2, 
-  Clock, 
-  AlertTriangle, 
-  XCircle, 
   FileText, 
-  Calendar, 
   ArrowRight, 
   ShieldCheck, 
   FileUp,
@@ -29,7 +25,8 @@ const StatusVerifikasi = () => {
   const { activePeserta } = useApp();
 
   const berkasItems = Object.entries(activePeserta?.berkas || {});
-  const status = activePeserta?.statusVerifikasi || 'Menunggu';
+  const status = activePeserta?.status_verifikasi || 'Menunggu';
+  const catatanAdmin = activePeserta?.catatan_admin || '';
 
   const isVerified = status === 'Terverifikasi';
   const isRevision = status === 'Perbaikan';
@@ -87,7 +84,7 @@ const StatusVerifikasi = () => {
       </div>
 
       {/* Reviewer Note Callout */}
-      {activePeserta?.catatanAdmin && (
+      {catatanAdmin && (
         <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex items-start gap-4">
           <div className="p-3 rounded-xl bg-teal-50 text-teal-700 border border-teal-100 shrink-0">
             <MessageSquare className="w-5 h-5" />
@@ -95,7 +92,7 @@ const StatusVerifikasi = () => {
           <div>
             <h4 className="text-sm font-bold text-slate-800">Catatan Resmi Tim Verifikator PPDB</h4>
             <p className="text-xs sm:text-sm text-slate-600 mt-1 italic">
-              "{activePeserta?.catatanAdmin}"
+              "{catatanAdmin}"
             </p>
           </div>
         </div>
@@ -109,8 +106,8 @@ const StatusVerifikasi = () => {
           {[
             {
               title: '1. Unggah Dokumen',
-              desc: 'Siswa mengunggah 5 berkas persyaratan digital.',
-              status: 'Selesai',
+              desc: 'Siswa mengunggah berkas persyaratan digital.',
+              status: berkasItems.length > 0 ? 'Selesai' : 'Berlangsung',
               icon: FileUp,
             },
             {
@@ -177,39 +174,49 @@ const StatusVerifikasi = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {berkasItems.map(([key, item]) => {
-                const labelMap = {
-                  kartuKeluarga: 'Kartu Keluarga (KK)',
-                  aktaKelahiran: 'Akta Kelahiran',
-                  ijazahSkl: 'SKL / Ijazah SMP',
-                  pasFoto: 'Pas Foto 3x4',
-                  sertifikatPrestasi: 'Sertifikat Prestasi',
-                };
+              {berkasItems.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-6 px-4 text-center text-xs text-slate-500">
+                    Belum ada dokumen yang diunggah. Silakan unggah berkas di menu <b>Upload Berkas</b>.
+                  </td>
+                </tr>
+              ) : (
+                berkasItems.map(([key, item]) => {
+                  const labelMap = {
+                    kartuKeluarga: 'Kartu Keluarga (KK)',
+                    aktaKelahiran: 'Akta Kelahiran',
+                    ijazahSkl: 'SKL / Ijazah SMP',
+                    pasFoto: 'Pas Foto 3x4',
+                    sertifikatPrestasi: 'Sertifikat Prestasi',
+                    kartuKip: 'Kartu KIP / Beasiswa',
+                    sktm: 'SKTM',
+                  };
 
-                return (
-                  <tr key={key} className="hover:bg-slate-50/60 transition">
-                    <td className="py-3.5 px-4 font-bold text-slate-800">
-                      {labelMap[key] || key}
-                    </td>
-                    <td className="py-3.5 px-4 font-mono text-xs text-slate-600">
-                      {item?.nama || '-'}
-                    </td>
-                    <td className="py-3.5 px-4 text-slate-500 text-xs">
-                      {item?.tanggal || '2025-01-10'}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <Badge status={item?.status || 'Menunggu'} size="sm" />
-                    </td>
-                    <td className="py-3.5 px-4 text-xs text-slate-600">
-                      {item?.catatan ? (
-                        <span className="text-rose-600 font-medium">{item.catatan}</span>
-                      ) : (
-                        <span className="text-slate-400">Tidak ada catatan</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
+                  return (
+                    <tr key={key} className="hover:bg-slate-50/60 transition">
+                      <td className="py-3.5 px-4 font-bold text-slate-800">
+                        {labelMap[key] || key}
+                      </td>
+                      <td className="py-3.5 px-4 font-mono text-xs text-slate-600">
+                        {item?.nama || '-'}
+                      </td>
+                      <td className="py-3.5 px-4 text-slate-500 text-xs">
+                        {item?.tanggal || '-'}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <Badge status={item?.status || 'Menunggu'} size="sm" />
+                      </td>
+                      <td className="py-3.5 px-4 text-xs text-slate-600">
+                        {item?.catatan ? (
+                          <span className="text-rose-600 font-medium">{item.catatan}</span>
+                        ) : (
+                          <span className="text-slate-400">Tidak ada catatan</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
@@ -235,4 +242,3 @@ const StatusVerifikasi = () => {
 };
 
 export default StatusVerifikasi;
-
